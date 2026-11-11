@@ -119,10 +119,10 @@ onMounted(async () => {
   }
 })
 
-// 仅对话相关页显示会话侧栏；工具箱 / 设置 / 具体工具页不显示
+// 仅对话相关页显示会话侧栏；工具首页 / 设置 / 具体工具页不显示
 const showSidebar = computed(
   () =>
-    route.path === '/' ||
+    route.path === '/chat' ||
     route.path.startsWith('/agent-runs/'),
 )
 
@@ -195,12 +195,16 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="theme-toggle toolbox-toggle"
-              :class="{ active: route.path === '/toolbox' }"
-              title="工具箱"
-              aria-label="打开工具箱"
-              @click="router.push('/toolbox')"
+              :class="{
+                active:
+                  route.path === '/chat' ||
+                  route.path.startsWith('/agent-runs/'),
+              }"
+              title="对话"
+              aria-label="打开对话"
+              @click="router.push('/chat')"
             >
-              <i class="fas fa-th-large"></i>
+              <i class="fas fa-comments"></i>
             </button>
             <button @click="toggleTheme" class="theme-toggle" :title="isDark ? '切换到浅色模式' : '切换到深色模式'">
               <i :class="isDark ? 'fas fa-sun' : 'fas fa-moon'"></i>

@@ -7,23 +7,23 @@
 [target.x86_64-pc-windows-gnu]
 rustflags = ["-C", "link-arg=-Wl,--exclude-all-symbols"]
 
-# Force the macOS deployment target high enough that `<filesystem>`
-# symbols are available. Tauri 2 defaults to 10.13, which the latest
-# Xcode 26 SDK marks unavailable, so llama.cpp's
-# `ggml-backend-{dl,reg}.cpp` fail to compile with:
-#   error: 'path' is unavailable: introduced in macOS 10.15
-# Bumping to 10.15 here is exported into every subprocess cargo
-# launches, including `cmake` invoked by `llama-cpp-sys-2`'s build
-# script. Linux and Windows runners ignore the variable, so this
-# entry is macOS-only in practice but harmless to declare globally.
+# Force the macOS deployment target high enough for current Xcode/SDK.
+# History:
+# - Tauri 2 defaults to 10.13 → Xcode 26 marks `<filesystem>` unavailable
+#   (needs ≥ 10.15) for llama.cpp `ggml-backend-{dl,reg}.cpp`.
+# - Xcode 27 / macOS 26+ SDK: libc++ warns that 10.15 is no longer
+#   supported ("The selected platform is no longer supported by libc++").
+# 13.0 (Ventura) is a safe floor for Apple Silicon–focused builds and
+# silences that warning. Exported into every cargo subprocess, including
+# cmake from `llama-cpp-sys-2`. Linux/Windows ignore the variable.
 #
-# Override locally with `MACOSX_DEPLOYMENT_TARGET=10.13 cargo build …`
-# if you ever need to reproduce the old failure (e.g. for verifying
-# an upstream patch).
+# After upgrading Xcode, if llama-cpp fails with `stdio.h` not found,
+# clear stale cmake caches that still pin the old SDK path, e.g.:
+#   rm -rf src-tauri/target/*/build/llama-cpp-sys-2-*
 [env]
 # force = true: tauri-cli injects MACOSX_DEPLOYMENT_TARGET=10.13 when it
 # spawns cargo, and non-forced [env] entries never override existing vars.
-MACOSX_DEPLOYMENT_TARGET = { value = "10.15", force = true }
+MACOSX_DEPLOYMENT_TARGET = { value = "13.0", force = true }
 # llama-cpp GPU backends (CUDA/Vulkan) need Ninja on Windows: the default
 # "Visual Studio" generator breaks nested ExternalProject (vulkan-shaders-gen)
 # and CUDA toolset discovery under Build Tools. Override locally with

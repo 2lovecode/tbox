@@ -60,16 +60,16 @@ watch(historyListRef, (el, prev) => {
 
 const newChat = () => {
   conversations.newChat();
-  if (route.path !== '/') {
-    router.push({ path: '/' });
+  if (route.path !== '/chat') {
+    router.push({ path: '/chat' });
   }
 };
 
 const openConversation = (id: string) => {
   if (renamingId.value === id) return;
   void conversations.openConversation(id);
-  if (route.path !== '/') {
-    router.push({ path: '/' });
+  if (route.path !== '/chat') {
+    router.push({ path: '/chat' });
   }
 };
 
@@ -188,8 +188,8 @@ async function deleteFromMenu() {
     conversations.activeId === id || route.path === `/agent-runs/${id}`;
   const deleted = await conversations.deleteConversation(id);
   if (!deleted) return;
-  if (viewingThis && route.path !== '/') {
-    await router.push({ path: '/' });
+  if (viewingThis && route.path !== '/chat') {
+    await router.push({ path: '/chat' });
   }
 }
 </script>

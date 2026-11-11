@@ -92,7 +92,7 @@ async function goBackToChat() {
   if (id) {
     await conversations.openConversation(id);
   }
-  await router.push({ path: '/' });
+  await router.push({ path: '/chat' });
 }
 
 async function onExport(format: 'md' | 'json') {
@@ -134,7 +134,7 @@ async function loadDetail(id: string) {
 
 onMounted(async () => {
   if (!detailId.value) {
-    await router.replace({ path: '/' });
+    await router.replace({ path: '/chat' });
     return;
   }
   await loadDetail(detailId.value);
@@ -146,12 +146,12 @@ watch(
     if (typeof id === 'string' && id) {
       await loadDetail(id);
     } else {
-      await router.replace({ path: '/' });
+      await router.replace({ path: '/chat' });
     }
   },
 );
 
-/** 侧栏删除当前轨迹会话后，列表不再含该 id → 回首页 */
+/** 侧栏删除当前轨迹会话后，列表不再含该 id → 回对话页 */
 watch(
   () => conversations.items.map((c) => c.id),
   (ids) => {
@@ -159,7 +159,7 @@ watch(
     if (!id || !detailLoaded.value) return;
     if (!ids.includes(id)) {
       conversations.newChat();
-      void router.replace({ path: '/' });
+      void router.replace({ path: '/chat' });
     }
   },
 );

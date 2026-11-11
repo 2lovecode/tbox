@@ -77,7 +77,7 @@ const searchResultCount = computed(() => filteredTools.value.length);
 // 清空搜索
 const clearSearch = () => {
   searchQuery.value = '';
-  router.push({ path: '/toolbox' });
+  router.push({ path: '/' });
 };
 
 const routerMap: Record<number, string> = {
@@ -158,9 +158,9 @@ watch(searchQuery, (newVal) => {
 
   searchTimeout = setTimeout(() => {
     if (newVal.trim()) {
-      router.push({ path: '/toolbox', query: { search: newVal.trim() } });
+      router.push({ path: '/', query: { search: newVal.trim() } });
     } else if (route.query.search) {
-      router.push({ path: '/toolbox' });
+      router.push({ path: '/' });
     }
   }, 300);
 });

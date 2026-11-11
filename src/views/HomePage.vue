@@ -595,7 +595,7 @@ const onKeydown = (event: KeyboardEvent) => {
             <i class="fas fa-comments"></i>
           </div>
           <h1 class="welcome-title">有什么可以帮你？</h1>
-          <p class="welcome-subtitle">用自然语言提问，或从顶部打开工具箱浏览全部工具。</p>
+          <p class="welcome-subtitle">用自然语言提问，或点 Logo / 快捷键回到工具列表。</p>
         </div>
 
         <template v-for="msg in conversations.messages" :key="msg.id">

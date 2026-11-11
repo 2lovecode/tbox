@@ -1,18 +1,19 @@
 import { createMemoryHistory, createRouter } from 'vue-router'
-import HomePage from '@/views/HomePage.vue'
+import ToolboxPage from '@/views/ToolboxPage.vue'
 
-// 首屏 HomePage 保持静态导入(应用启动即渲染);
-// 其余所有工具页改为动态 import,Vite 会按路由自动分片,
-// 避免首屏一次性解析全部 37 个工具的代码。
+// 首屏工具列表保持静态导入(应用启动即渲染);
+// 其余页面改为动态 import,Vite 会按路由自动分片,
+// 避免首屏一次性解析全部工具页与对话页的代码。
 const routes = [
-  { path: '/', component: HomePage },
+  { path: '/', component: ToolboxPage },
+  { path: '/chat', component: () => import('@/views/HomePage.vue') },
   { path: '/settings', redirect: '/settings/llm' },
   {
     path: '/settings/:section?',
     component: () => import('@/views/SettingsPage.vue'),
   },
-  { path: '/toolbox', component: () => import('@/views/ToolboxPage.vue') },
-  { path: '/agent-runs', redirect: '/' },
+  { path: '/toolbox', redirect: '/' },
+  { path: '/agent-runs', redirect: '/chat' },
   { path: '/agent-runs/:id', component: () => import('@/views/AgentRuns.vue') },
   { path: '/image-compression', component: () => import('@/views/ImageCompression.vue') },
   { path: '/video-converter', component: () => import('@/views/VideoConverter.vue') },
