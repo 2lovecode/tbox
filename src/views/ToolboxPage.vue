@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Tool, Category } from '@/types/tools';
+import { Tool } from '@/types/tools';
 import { useToolStore } from '@/stores/tools';
 import { ref, computed, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import { useRouter, useRoute } from 'vue-router';
 import { useToast } from '@/composables/useToast';
+import { suiteForToolId, type ToolSuite } from '@/config/toolSuites';
 
 const store = useToolStore();
 const router = useRouter();
@@ -15,37 +16,39 @@ const hoveredToolId = ref<number | null>(null);
 const isCompactView = ref(false);
 const searchResults = ref<Tool[]>([]);
 
-const categoryCounts = computed<Record<number, number>>(() => {
-  const counts: Record<number, number> = {};
-  for (const tool of store.tools) {
-    const catId = tool.category?.id;
-    if (catId == null) continue;
-    counts[catId] = (counts[catId] ?? 0) + 1;
+// 工具箱卡片：工具集成员合并为一张工具集卡片（位于成员首次出现的位置），其余成员隐藏
+type ToolCard = Tool & { suite?: ToolSuite };
+
+const groupIntoSuites = (tools: Tool[]): ToolCard[] => {
+  const seen = new Set<string>();
+  const cards: ToolCard[] = [];
+  for (const tool of tools) {
+    const suite = suiteForToolId(tool.id);
+    if (!suite) {
+      cards.push(tool);
+      continue;
+    }
+    if (seen.has(suite.id)) continue;
+    seen.add(suite.id);
+    cards.push({
+      ...tool,
+      name: suite.name,
+      description: suite.description,
+      icon: suite.icon,
+      gradient: suite.gradient,
+      tags: ['工具集', `${suite.members.length} 个工具`],
+      suite,
+    });
   }
-  return counts;
-});
-
-const categories = computed<Category[]>(() => {
-  const total = Object.values(categoryCounts.value).reduce((sum, n) => sum + n, 0);
-  return [
-    { id: 0, name: '全部工具', icon: 'fas fa-star', count: total },
-    ...store.categories.map((c) => ({ ...c, count: categoryCounts.value[c.id] ?? 0 })),
-  ];
-});
-
-const openCategory = (category: Category) => {
-  store.setActiveCategory(category);
+  return cards;
 };
+
+const allCardCount = computed(() => groupIntoSuites(store.tools).length);
 
 // 计算属性 - 过滤后的工具列表
 const filteredTools = computed(() => {
-  let result = searchResults.value.length > 0 ? searchResults.value : store.tools;
-
-  // 按分类过滤
-  if (store.activeCategory && store.activeCategory.id !== 0) {
-    result = result.filter(tool => tool.category?.id === store.activeCategory?.id);
-  }
-  return result;
+  const result = searchResults.value.length > 0 ? searchResults.value : store.tools;
+  return groupIntoSuites(result);
 });
 
 // 监听搜索查询变化，使用Rust后端搜索
@@ -121,7 +124,15 @@ const routerMap: Record<number, string> = {
   36: 'coordinate-visualizer'
 }
 
-const openTool = (tool: Tool) => {
+const openTool = (tool: ToolCard) => {
+  if (tool.suite) {
+    isNavigating.value = true;
+    router.push({ path: tool.suite.members[0].route });
+    setTimeout(() => {
+      isNavigating.value = false;
+    }, 500);
+    return;
+  }
   const toolRoute = routerMap[tool.id];
   if (toolRoute) {
     isNavigating.value = true;
@@ -172,21 +183,6 @@ const toast = useToast();
 </script>
 <template>
     <main class="main-content">
-        <div class="category-filters" v-if="!showSearchResults">
-          <button
-            v-for="category in categories"
-            :key="category.id"
-            type="button"
-            class="category-chip"
-            :class="{ active: (store.activeCategory?.id ?? 0) === category.id }"
-            @click="openCategory(category)"
-          >
-            <i :class="category.icon"></i>
-            <span>{{ category.name }}</span>
-            <span class="chip-count">{{ category.count }}</span>
-          </button>
-        </div>
-
         <div class="toolbox-scroll">
         <!-- 搜索结果提示 -->
         <div v-if="showSearchResults" class="search-results-header">
@@ -203,7 +199,7 @@ const toast = useToast();
 
         <div class="section-header" v-else>
             <h2 class="section-title">
-            {{ store.activeCategory?.id === 0 ? '全部工具' : store.activeCategory?.name }}
+            全部工具
             </h2>
             <div class="tool-count-badge" v-if="filteredTools.length > 0">
               共 {{ filteredTools.length }} 个工具
@@ -220,7 +216,7 @@ const toast = useToast();
         >
             <div
                 v-for="tool in filteredTools"
-                :key="showSearchResults ? `search-${tool.id}` : tool.id"
+                :key="tool.suite ? `suite-${tool.suite.id}` : (showSearchResults ? `search-${tool.id}` : tool.id)"
                 class="tool-card"
                 :class="{ 'hovered': hoveredToolId === tool.id, 'compact': isCompactView }"
                 @click.stop="openTool(tool)"
@@ -257,7 +253,7 @@ const toast = useToast();
           <h3>没有找到匹配的工具</h3>
           <p>
             {{ showSearchResults
-              ? `尝试使用其他关键词搜索，或浏览全部 ${store.tools.length} 个工具`
+              ? `尝试使用其他关键词搜索，或浏览全部 ${allCardCount} 个工具`
               : '请尝试其他搜索词或选择不同的分类'
             }}
           </p>
@@ -311,56 +307,6 @@ const toast = useToast();
     overflow-y: auto;
     padding: 4px 4px 12px;
     box-sizing: border-box;
-  }
-
-  .category-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .category-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border: 1px solid var(--shell-divider, #e2e8f0);
-    background: var(--surface-elevated, white);
-    border-radius: 20px;
-    color: var(--text-secondary, #64748b);
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-  }
-
-  .category-chip:hover {
-    border-color: var(--primary);
-    color: var(--primary);
-  }
-
-  .category-chip.active {
-    background: color-mix(in srgb, var(--primary) 14%, transparent);
-    border-color: var(--primary);
-    color: var(--primary);
-    font-weight: 600;
-  }
-
-  .category-chip i {
-    font-size: 12px;
-  }
-
-  .chip-count {
-    background: color-mix(in srgb, var(--text-secondary) 14%, transparent);
-    color: var(--text-secondary, #94a3b8);
-    padding: 1px 7px;
-    border-radius: 10px;
-    font-size: 11px;
-    font-weight: 500;
-  }
-
-  .category-chip.active .chip-count {
-    background: var(--primary);
-    color: white;
   }
 
   .section-header {

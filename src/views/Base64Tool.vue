@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { ref } from 'vue'
 import PageHeader from '@/components/PageHeader.vue'
+import ResizableSplit from '@/components/ResizableSplit.vue'
 import CodeEditor from '@/components/CodeEditor.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import { useClipboard } from '@/composables/useClipboard'
@@ -117,55 +118,56 @@ const loadExample = () => {
       </button>
     </div>
 
-    <div class="editor-grid">
-      <div class="editor-section">
-        <div class="section-header">
-          <h3>输入</h3>
-          <div class="section-actions">
-            <button @click="loadExample" class="action-btn">
-              <i class="fas fa-code"></i> 示例
-            </button>
-            <button @click="clear" class="action-btn">
-              <i class="fas fa-trash"></i> 清空
-            </button>
+    <ResizableSplit storage-key="base64-tool" class="editor-split">
+      <template #top>
+        <div class="editor-section">
+          <div class="section-header">
+            <h3>输入</h3>
+            <div class="section-actions">
+              <button @click="loadExample" class="action-btn">
+                <i class="fas fa-code"></i> 示例
+              </button>
+              <button @click="clear" class="action-btn">
+                <i class="fas fa-trash"></i> 清空
+              </button>
+            </div>
           </div>
+          <CodeEditor
+            v-model="input"
+            class="pane-editor"
+            :placeholder="mode === 'encode' ? '输入要编码的内容...' : '输入 Base64 字符串...'"
+          />
+          <button
+            @click="process"
+            :disabled="!input || isProcessing"
+            class="process-btn"
+          >
+            <i :class="mode === 'encode' ? 'fas fa-lock' : 'fas fa-lock-open'"></i>
+            {{ isProcessing ? '处理中...' : (mode === 'encode' ? '编码' : '解码') }}
+          </button>
         </div>
-        <CodeEditor
-          v-model="input"
-          :placeholder="mode === 'encode' ? '输入要编码的内容...' : '输入 Base64 字符串...'"
-          :minHeight="'300px'"
-        />
-      </div>
+      </template>
 
-      <div class="output-section">
-        <div class="section-header">
-          <h3>输出</h3>
-          <div class="section-actions" v-if="output">
-            <button @click="swap" class="action-btn">
-              <i class="fas fa-exchange-alt"></i> 交换
-            </button>
-            <CopyButton :text="output" />
+      <template #bottom>
+        <div class="output-section">
+          <div class="section-header">
+            <h3>输出</h3>
+            <div class="section-actions" v-if="output">
+              <button @click="swap" class="action-btn">
+                <i class="fas fa-exchange-alt"></i> 交换
+              </button>
+              <CopyButton :text="output" />
+            </div>
           </div>
+          <CodeEditor
+            v-model="output"
+            class="pane-editor"
+            readonly
+            placeholder="处理结果将显示在这里..."
+          />
         </div>
-        <CodeEditor
-          v-model="output"
-          readonly
-          placeholder="处理结果将显示在这里..."
-          :minHeight="'300px'"
-        />
-      </div>
-    </div>
-
-    <div class="action-section">
-      <button
-        @click="process"
-        :disabled="!input || isProcessing"
-        class="process-btn"
-      >
-        <i :class="mode === 'encode' ? 'fas fa-lock' : 'fas fa-lock-open'"></i>
-        {{ isProcessing ? '处理中...' : (mode === 'encode' ? '编码' : '解码') }}
-      </button>
-    </div>
+      </template>
+    </ResizableSplit>
 
     <div class="info-box">
       <i class="fas fa-info-circle"></i>
@@ -228,32 +230,44 @@ const loadExample = () => {
   border-color: var(--primary);
 }
 
-.editor-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
+.editor-split {
   margin-bottom: 20px;
-}
-
-@media (max-width: 768px) {
-  .editor-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .editor-section,
 .output-section {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   background: white;
   border-radius: 12px;
-  padding: 20px;
+  padding: 16px 20px;
   box-shadow: var(--shadow);
+}
+
+/* 编辑器撑满分栏高度，由分隔条而非 textarea 角标调整大小 */
+.pane-editor {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pane-editor :deep(.code-textarea),
+.pane-editor :deep(.code-display) {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  resize: none;
+  overflow: auto;
 }
 
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 15px;
 }
 
 .section-header h3 {
@@ -285,18 +299,15 @@ const loadExample = () => {
   background: #e0e0e0;
 }
 
-.action-section {
-  margin-bottom: 30px;
-}
-
 .process-btn {
+  flex: none;
   width: 100%;
-  padding: 15px;
+  padding: 10px;
   background: var(--primary);
   color: white;
   border: none;
   border-radius: 8px;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   display: flex;

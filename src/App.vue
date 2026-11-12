@@ -12,6 +12,7 @@ import { RouterView, useRoute, useRouter } from "vue-router";
 import Toast from "@/components/Toast.vue";
 import ShortcutHints from "@/components/ShortcutHints.vue";
 import ConfirmModal from "@/components/ConfirmModal.vue";
+import ToolSuiteNav from "@/components/ToolSuiteNav.vue";
 import { useTheme } from "@/composables/useTheme";
 import { useOnlineStatus } from "@/composables/useOnlineStatus";
 import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts";
@@ -233,6 +234,7 @@ onBeforeUnmount(() => {
         @pointerdown="startSidebarResize"
       ></div>
       <div class="main-wrapper">
+        <ToolSuiteNav v-if="!isLoading" />
         <Transition name="fade" mode="out-in">
           <RouterView v-if="!isLoading" v-slot="{ Component }">
             <KeepAlive :max="12" :exclude="excludedFromCache">
@@ -494,6 +496,12 @@ onBeforeUnmount(() => {
     display: flex;
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* 页面自身写 height:100%；flex-basis 0 让其在工具集子导航存在时让出高度 */
+  .main-wrapper > :not(.tool-suite-nav) {
+    flex: 1 1 0;
+    min-height: 0;
   }
 
   /* 侧栏拖拽分隔条 */

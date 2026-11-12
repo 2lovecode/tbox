@@ -15,85 +15,87 @@
 
     <div class="tab-content">
       <div class="encoding-view">
-        <div class="encoding-layout">
-          <div class="encoding-panel">
-            <div class="panel-header">
-              <label>输入</label>
-              <div class="panel-actions">
-                <button v-if="state.input" @click="clearIO" class="btn-small" title="清空">
-                  <i class="fas fa-trash-alt"></i> 清空
-                </button>
-                <button v-if="state.input || state.output" @click="swapIO" class="btn-small" title="交换">
-                  <i class="fas fa-arrow-up-arrow-down"></i> 交换
-                </button>
-                <button @click="loadFile" class="btn-small" title="从文件读取">
-                  <i class="fas fa-file-import"></i> 导入
-                </button>
-                <button v-if="currentTab.example" @click="loadExample" class="btn-small" title="加载示例">
-                  <i class="fas fa-lightbulb"></i> 示例
-                </button>
+        <ResizableSplit storage-key="encoding-tools" class="encoding-split">
+          <template #top>
+            <div class="encoding-panel input-panel">
+              <div class="panel-header">
+                <label>输入</label>
+                <div class="panel-actions">
+                  <button v-if="state.input" @click="clearIO" class="btn-small" title="清空">
+                    <i class="fas fa-trash-alt"></i> 清空
+                  </button>
+                  <button v-if="state.input || state.output" @click="swapIO" class="btn-small" title="交换">
+                    <i class="fas fa-arrow-up-arrow-down"></i> 交换
+                  </button>
+                  <button @click="loadFile" class="btn-small" title="从文件读取">
+                    <i class="fas fa-file-import"></i> 导入
+                  </button>
+                  <button v-if="currentTab.example" @click="loadExample" class="btn-small" title="加载示例">
+                    <i class="fas fa-lightbulb"></i> 示例
+                  </button>
+                </div>
+              </div>
+              <textarea
+                v-model="state.input"
+                :placeholder="currentTab.placeholder"
+                class="text-input"
+                @keydown.ctrl.enter="runPrimary"
+                @keydown.meta.enter="runPrimary"
+              ></textarea>
+              <div class="input-footer">
+                <div class="input-hint">Ctrl + Enter 快速转换</div>
+                <div class="char-count" v-if="state.input">
+                  {{ stats.chars }} 字符 | {{ stats.bytes }} 字节
+                </div>
+              </div>
+              <div class="button-row">
+                <div class="button-group">
+                  <AsyncButton
+                    v-for="op in currentTab.ops"
+                    :key="op.key"
+                    :loading="state.loading === op.key"
+                    :variant="op.kind === 'primary' ? 'primary' : 'secondary'"
+                    @click="runOp(op)"
+                  >
+                    {{ op.label }}
+                  </AsyncButton>
+                </div>
+                <div v-if="currentTab.shiftControl" class="extra-actions">
+                  <label class="shift-label">偏移</label>
+                  <input
+                    v-model.number="state.shift"
+                    type="number"
+                    class="shift-input"
+                    min="0"
+                    max="25"
+                  />
+                </div>
               </div>
             </div>
-            <textarea
-              v-model="state.input"
-              :placeholder="currentTab.placeholder"
-              class="text-input"
-              @keydown.ctrl.enter="runPrimary"
-              @keydown.meta.enter="runPrimary"
-            ></textarea>
-            <div class="input-footer">
-              <div class="input-hint">Ctrl + Enter 快速转换</div>
-              <div class="char-count" v-if="state.input">
-                {{ stats.chars }} 字符 | {{ stats.bytes }} 字节
+          </template>
+          <template #bottom>
+            <div class="encoding-panel output-panel">
+              <div class="panel-header">
+                <label>结果</label>
+                <div class="panel-actions">
+                  <CopyButton v-if="state.output" :text="state.output" label="复制" variant="action" />
+                  <button v-if="state.output" @click="saveToFile" class="btn-small" title="保存到文件">
+                    <i class="fas fa-file-export"></i> 保存
+                  </button>
+                </div>
+              </div>
+              <div class="output-box">
+                <pre v-if="state.output">{{ state.output }}</pre>
+                <EmptyState
+                  v-else
+                  icon="fas fa-arrow-right-arrow-left"
+                  title="等待转换结果"
+                  :description="`选择「${currentTab.name}」并点击上方按钮`"
+                />
               </div>
             </div>
-          </div>
-
-          <div class="encoding-panel">
-            <div class="panel-header">
-              <label>结果</label>
-              <div class="panel-actions">
-                <CopyButton v-if="state.output" :text="state.output" label="复制" variant="action" />
-                <button v-if="state.output" @click="saveToFile" class="btn-small" title="保存到文件">
-                  <i class="fas fa-file-export"></i> 保存
-                </button>
-              </div>
-            </div>
-            <div class="output-box">
-              <pre v-if="state.output">{{ state.output }}</pre>
-              <EmptyState
-                v-else
-                icon="fas fa-arrow-right-arrow-left"
-                title="等待转换结果"
-                :description="`选择「${currentTab.name}」并点击下方按钮`"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="button-row">
-          <div class="button-group">
-            <AsyncButton
-              v-for="op in currentTab.ops"
-              :key="op.key"
-              :loading="state.loading === op.key"
-              :variant="op.kind === 'primary' ? 'primary' : 'secondary'"
-              @click="runOp(op)"
-            >
-              {{ op.label }}
-            </AsyncButton>
-          </div>
-          <div v-if="currentTab.shiftControl" class="extra-actions">
-            <label class="shift-label">偏移</label>
-            <input
-              v-model.number="state.shift"
-              type="number"
-              class="shift-input"
-              min="0"
-              max="25"
-            />
-          </div>
-        </div>
+          </template>
+        </ResizableSplit>
 
         <div v-if="state.input" class="stats-panel">
           <div class="stats-title">字符统计</div>
@@ -190,6 +192,7 @@
 import { ref, reactive, computed, watch } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
 import PageHeader from '@/components/PageHeader.vue';
+import ResizableSplit from '@/components/ResizableSplit.vue';
 import CopyButton from '@/components/CopyButton.vue';
 import AsyncButton from '@/components/AsyncButton.vue';
 import EmptyState from '@/components/EmptyState.vue';
@@ -598,22 +601,29 @@ useToolShortcuts(
   gap: 20px;
 }
 
-.encoding-layout {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  align-items: start;
-}
-@media (max-width: 900px) {
-  .encoding-layout {
-    grid-template-columns: 1fr;
-  }
-}
-
 .encoding-panel {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* 上下分栏：输入框 / 结果框撑满所在分栏，高度由分隔条调整 */
+.input-panel .text-input {
+  flex: 1;
+  min-height: 0;
+  resize: none;
+}
+
+.output-panel .output-box {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.input-panel .button-row {
+  flex: none;
 }
 
 .panel-header {
