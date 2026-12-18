@@ -58,6 +58,7 @@ const routerMap: Record<number, string> = {
   34: 'json-to-query',
   35: 'coordinate-tools',
   36: 'coordinate-visualizer',
+  37: 'video-player',
 };
 
 const isQueryEmpty = computed(() => query.value.trim().length === 0);

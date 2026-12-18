@@ -264,8 +264,8 @@ const recoverFiles = async () => {
 }
 
 .warning-box {
-  background: #fff3cd;
-  border-left: 4px solid #ffc107;
+  background: color-mix(in srgb, var(--warning, #b45309) 14%, var(--bg-secondary));
+  border-left: 4px solid var(--warning, #b45309);
   padding: 15px 20px;
   border-radius: 8px;
   display: flex;
@@ -275,7 +275,7 @@ const recoverFiles = async () => {
 }
 
 .warning-box i {
-  color: #ffc107;
+  color: var(--warning, #b45309);
   font-size: 24px;
   margin-top: 2px;
 }
@@ -283,17 +283,18 @@ const recoverFiles = async () => {
 .warning-box strong {
   display: block;
   margin-bottom: 8px;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .warning-box p {
   margin: 0;
-  color: var(--dark);
+  color: var(--text-secondary);
   line-height: 1.6;
 }
 
 .scan-section {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
   padding: 25px;
   box-shadow: var(--shadow);
@@ -302,7 +303,7 @@ const recoverFiles = async () => {
 
 .scan-section h2 {
   font-size: 20px;
-  color: var(--dark);
+  color: var(--text-primary);
   margin-bottom: 20px;
 }
 
@@ -314,7 +315,7 @@ const recoverFiles = async () => {
   display: block;
   margin-bottom: 8px;
   font-weight: 500;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .path-input-group {
@@ -325,9 +326,11 @@ const recoverFiles = async () => {
 .path-input-group input {
   flex: 1;
   padding: 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-size: 16px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .select-btn {
@@ -377,7 +380,7 @@ const recoverFiles = async () => {
 .progress-bar {
   width: 100%;
   height: 8px;
-  background: #f0f0f0;
+  background: var(--bg-tertiary, var(--bg-secondary));
   border-radius: 4px;
   overflow: hidden;
   margin-top: 15px;
@@ -390,7 +393,8 @@ const recoverFiles = async () => {
 }
 
 .results-section {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
   padding: 25px;
   box-shadow: var(--shadow);
@@ -408,7 +412,7 @@ const recoverFiles = async () => {
 
 .section-header h2 {
   font-size: 20px;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .selection-actions {
@@ -418,16 +422,17 @@ const recoverFiles = async () => {
 
 .action-btn {
   padding: 8px 16px;
-  background: #f5f5f5;
-  color: var(--dark);
-  border: none;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   cursor: pointer;
   transition: var(--transition);
 }
 
 .action-btn:hover {
-  background: #e0e0e0;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .files-list {
@@ -442,7 +447,7 @@ const recoverFiles = async () => {
   align-items: center;
   gap: 15px;
   padding: 15px;
-  border: 2px solid #e0e0e0;
+  border: 2px solid var(--border-color);
   border-radius: 8px;
   cursor: pointer;
   transition: var(--transition);
@@ -480,7 +485,7 @@ const recoverFiles = async () => {
 
 .file-name {
   font-weight: 600;
-  color: var(--dark);
+  color: var(--text-primary);
   margin-bottom: 5px;
   word-break: break-all;
 }
@@ -489,13 +494,13 @@ const recoverFiles = async () => {
   display: flex;
   gap: 15px;
   font-size: 14px;
-  color: var(--gray);
+  color: var(--text-secondary);
   margin-bottom: 5px;
 }
 
 .file-path {
   font-size: 12px;
-  color: var(--gray);
+  color: var(--text-secondary);
   word-break: break-all;
 }
 
@@ -514,19 +519,19 @@ const recoverFiles = async () => {
 }
 
 .status-badge.recoverable {
-  background: #d4edda;
-  color: #155724;
+  background: color-mix(in srgb, var(--success, #16a34a) 16%, transparent);
+  color: var(--success, #16a34a);
 }
 
 .status-badge.unrecoverable {
-  background: #f8d7da;
-  color: #721c24;
+  background: color-mix(in srgb, var(--danger, #dc2626) 16%, transparent);
+  color: var(--danger, #dc2626);
 }
 
 .recovery-actions {
   margin-top: 20px;
   padding-top: 20px;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--shell-divider, var(--border-color));
 }
 
 .recover-btn {
@@ -556,7 +561,7 @@ const recoverFiles = async () => {
 }
 
 .info-box {
-  background: #e3f2fd;
+  background: color-mix(in srgb, var(--primary) 8%, var(--bg-secondary));
   border-left: 4px solid var(--primary);
   padding: 15px 20px;
   border-radius: 8px;
@@ -572,13 +577,13 @@ const recoverFiles = async () => {
 .info-box strong {
   display: block;
   margin-bottom: 10px;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .info-box ul {
   margin: 10px 0;
   padding-left: 20px;
-  color: var(--dark);
+  color: var(--text-secondary);
 }
 
 .info-box li {
@@ -588,7 +593,7 @@ const recoverFiles = async () => {
 
 .info-box p {
   margin: 10px 0 0 0;
-  color: var(--dark);
+  color: var(--text-secondary);
   line-height: 1.6;
 }
 </style>

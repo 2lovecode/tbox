@@ -1,14 +1,16 @@
 <template>
   <div class="tool-container">
-    <div class="tool-header">
-      <h1>SQL工具</h1>
-      <p>SQL格式化和转义</p>
-    </div>
+    <PageHeader
+      title="SQL 工具"
+      description="SQL 美化格式化、单行压缩与多方言字符串转义/反转义"
+      :show-back="true"
+    />
 
     <div class="tabs">
       <button
         v-for="tab in tabs"
         :key="tab.key"
+        type="button"
         :class="['tab', { active: activeTab === tab.key }]"
         @click="activeTab = tab.key"
       >
@@ -17,128 +19,151 @@
     </div>
 
     <div class="tab-content">
-      <!-- SQL格式化 -->
-      <div v-if="activeTab === 'format'" class="sql-view">
-        <div class="input-group">
-          <textarea
-            v-model="sqlInput"
-            placeholder="输入SQL语句"
-            class="text-input"
-          ></textarea>
-          <div class="button-group">
-            <button @click="formatSql" class="btn-action">格式化</button>
-            <button @click="minifySql" class="btn-action">压缩</button>
-          </div>
-          <div v-if="sqlOutput" class="result">
-            <div class="section-title">结果</div>
-            <pre>{{ sqlOutput }}</pre>
-          </div>
-        </div>
-      </div>
-
-      <!-- SQL转义 -->
-      <div v-if="activeTab === 'escape'" class="sql-view">
-        <div class="input-group">
-          <div class="input-row">
-            <div class="input-field">
-              <label>数据库类型:</label>
-              <select v-model="dbType" class="select-field">
-                <option value="mysql">MySQL</option>
-                <option value="postgres">PostgreSQL</option>
-                <option value="mssql">SQL Server</option>
-                <option value="sqlite">SQLite</option>
-              </select>
+      <ResizableSplit v-if="activeTab === 'format'" storage-key="sql-tools-format">
+        <template #top>
+          <div class="pane-box">
+            <div class="pane-head">
+              <span>输入 SQL 语句</span>
+              <div class="pane-actions">
+                <button type="button" class="btn-ghost" @click="loadSample('format')">示例</button>
+                <button type="button" class="btn-ghost" @click="sqlInput = ''; sqlOutput = ''">清空</button>
+                <button type="button" class="btn-action" @click="formatSql">格式化</button>
+                <button type="button" class="btn-ghost" @click="minifySql">压缩</button>
+              </div>
             </div>
+            <textarea v-model="sqlInput" placeholder="输入 SQL 语句" class="pane-textarea"></textarea>
           </div>
-          <textarea
-            v-model="escapeInput"
-            placeholder="输入要转义/反转义的文本"
-            class="text-input"
-          ></textarea>
-          <div class="button-group">
-            <button @click="escapeSql" class="btn-action">SQL转义</button>
-            <button @click="unescapeSql" class="btn-action">SQL反转义</button>
+        </template>
+        <template #bottom>
+          <div class="pane-box">
+            <div class="pane-head">
+              <span>处理结果</span>
+              <CopyButton :text="sqlOutput" label="复制" variant="action" />
+            </div>
+            <pre class="pane-output">{{ sqlOutput }}</pre>
           </div>
-          <div v-if="escapeOutput" class="result">
-            <div class="section-title">结果</div>
-            <pre>{{ escapeOutput }}</pre>
+        </template>
+      </ResizableSplit>
+
+      <ResizableSplit v-else storage-key="sql-tools-escape">
+        <template #top>
+          <div class="pane-box">
+            <div class="pane-head">
+              <span>输入文本</span>
+              <div class="pane-actions">
+                <select v-model="dbType" class="select-field">
+                  <option value="mysql">MySQL</option>
+                  <option value="postgres">PostgreSQL</option>
+                  <option value="mssql">SQL Server</option>
+                  <option value="sqlite">SQLite</option>
+                </select>
+                <button type="button" class="btn-ghost" @click="loadSample('escape')">示例</button>
+                <button type="button" class="btn-action" @click="escapeSql">SQL 转义</button>
+                <button type="button" class="btn-ghost" @click="unescapeSql">SQL 反转义</button>
+              </div>
+            </div>
+            <textarea v-model="escapeInput" placeholder="输入要转义/反转义的文本" class="pane-textarea"></textarea>
           </div>
-        </div>
-      </div>
+        </template>
+        <template #bottom>
+          <div class="pane-box">
+            <div class="pane-head">
+              <span>结果</span>
+              <CopyButton :text="escapeOutput" label="复制" variant="action" />
+            </div>
+            <pre class="pane-output">{{ escapeOutput }}</pre>
+          </div>
+        </template>
+      </ResizableSplit>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { invoke } from '@tauri-apps/api/core';
+import { ref } from 'vue'
+import { invoke } from '@tauri-apps/api/core'
+import PageHeader from '@/components/PageHeader.vue'
+import CopyButton from '@/components/CopyButton.vue'
+import ResizableSplit from '@/components/ResizableSplit.vue'
+import { useToast } from '@/composables/useToast'
+import { useClipboard } from '@/composables/useClipboard'
+import { useToolShortcuts } from '@/composables/useToolShortcuts'
 
-const activeTab = ref('format');
+const toast = useToast()
+const { copy } = useClipboard()
+const activeTab = ref<'format' | 'escape'>('format')
 const tabs = [
-  { key: 'format', name: '格式化', icon: 'fas fa-code' },
-  { key: 'escape', name: '转义', icon: 'fas fa-backslash' }
-];
+  { key: 'format' as const, name: '格式化', icon: 'fas fa-code' },
+  { key: 'escape' as const, name: '转义', icon: 'fas fa-backslash' },
+]
 
-const sqlInput = ref('');
-const sqlOutput = ref('');
-const escapeInput = ref('');
-const escapeOutput = ref('');
-const dbType = ref('mysql');
+const sqlInput = ref('')
+const sqlOutput = ref('')
+const escapeInput = ref('')
+const escapeOutput = ref('')
+const dbType = ref('mysql')
 
-const formatSql = async () => {
-  try {
-    const result = await invoke<string>('format_sql', { input: sqlInput.value });
-    sqlOutput.value = result;
-  } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('格式化失败: ' + (e as Error).message, 'error');
-    }
+useToolShortcuts(
+  '/sql-tools',
+  {
+    run: () => {
+      if (activeTab.value === 'format') void formatSql()
+      else void escapeSql()
+    },
+    copy: () => {
+      const out = activeTab.value === 'format' ? sqlOutput.value : escapeOutput.value
+      if (out) void copy(out)
+    },
+  },
+  [
+    { id: 'sql-run', group: '工具', description: '格式化/转义 SQL', spec: { key: 'Enter', meta: true } },
+    { id: 'sql-copy', group: '结果', description: '复制结果', spec: { key: 'C', meta: true, shift: true } },
+  ],
+)
+
+function loadSample(kind: 'format' | 'escape') {
+  if (kind === 'format') {
+    sqlInput.value = "SELECT u.id, u.name, o.total FROM users u LEFT JOIN orders o ON u.id = o.user_id WHERE u.status = 'active' AND o.total > 100 ORDER BY o.total DESC LIMIT 20;"
+  } else {
+    escapeInput.value = "O'Reilly's \"TBox\" \\ path"
   }
-};
+}
 
-const minifySql = async () => {
+async function formatSql() {
   try {
-    const result = await invoke<string>('minify_sql', { input: sqlInput.value });
-    sqlOutput.value = result;
+    sqlOutput.value = await invoke<string>('format_sql', { input: sqlInput.value })
   } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('压缩失败: ' + (e as Error).message, 'error');
-    }
+    toast.error(`格式化失败：${e instanceof Error ? e.message : String(e)}`)
   }
-};
+}
 
-const escapeSql = async () => {
+async function minifySql() {
   try {
-    const result = await invoke<string>('escape_sql', {
-      input: escapeInput.value,
-      dbType: dbType.value
-    });
-    escapeOutput.value = result;
+    sqlOutput.value = await invoke<string>('minify_sql', { input: sqlInput.value })
   } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('转义失败: ' + (e as Error).message, 'error');
-    }
+    toast.error(`压缩失败：${e instanceof Error ? e.message : String(e)}`)
   }
-};
+}
 
-const unescapeSql = async () => {
+async function escapeSql() {
   try {
-    const result = await invoke<string>('unescape_sql', {
-      input: escapeInput.value,
-      dbType: dbType.value
-    });
-    escapeOutput.value = result;
+    escapeOutput.value = await invoke<string>('escape_sql', { input: escapeInput.value, dbType: dbType.value })
   } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('反转义失败: ' + (e as Error).message, 'error');
-    }
+    toast.error(`转义失败：${e instanceof Error ? e.message : String(e)}`)
   }
-};
+}
+
+async function unescapeSql() {
+  try {
+    escapeOutput.value = await invoke<string>('unescape_sql', { input: escapeInput.value, dbType: dbType.value })
+  } catch (e) {
+    toast.error(`反转义失败：${e instanceof Error ? e.message : String(e)}`)
+  }
+}
 </script>
 
 <style scoped>
 .tool-container {
-  /* 壳层 body/main-wrapper 为 overflow:hidden，本页自行承担纵向滚动 */
   height: 100%;
   overflow-y: auto;
   width: min(1400px, 100%);
@@ -147,133 +172,111 @@ const unescapeSql = async () => {
   box-sizing: border-box;
 }
 
-.tool-header {
-  margin-bottom: 30px;
-}
-
-.tool-header h1 {
-  font-size: 28px;
-  color: var(--text-primary);
-  margin-bottom: 10px;
-}
-
 .tabs {
   display: flex;
   gap: 10px;
-  margin-bottom: 20px;
-  flex-wrap: wrap;
+  margin-bottom: 18px;
 }
 
 .tab {
-  padding: 12px 24px;
-  border: none;
-  border-radius: var(--border-radius);
-  background: var(--bg-primary);
+  padding: 10px 18px;
+  border: 1px solid var(--shell-divider, var(--border-color));
+  border-radius: 10px;
+  background: var(--surface-elevated, var(--bg-primary));
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  transition: var(--transition);
-  box-shadow: var(--shadow);
 }
 
 .tab.active {
   background: var(--primary);
+  border-color: var(--primary);
   color: white;
 }
 
 .tab-content {
-  background: var(--bg-primary);
-  border-radius: var(--border-radius);
-  padding: 25px;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
+  border-radius: 12px;
+  padding: 20px;
   box-shadow: var(--shadow);
 }
 
-.input-row {
-  display: flex;
-  gap: 15px;
-  margin-bottom: 15px;
-}
-
-.input-field {
+.pane-box {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.input-field label {
-  font-size: 14px;
-  font-weight: 600;
+.pane-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
   color: var(--text-secondary);
+}
+
+.pane-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .select-field {
-  padding: 10px 15px;
+  padding: 6px 10px;
   border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  font-size: 14px;
+  border-radius: 6px;
   background: var(--bg-secondary);
   color: var(--text-primary);
+  font-size: 13px;
 }
 
-.text-input {
-  width: 100%;
-  min-height: 200px;
-  padding: 15px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  font-family: 'Consolas', 'Monaco', monospace;
-  font-size: 14px;
-  resize: vertical;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  margin-bottom: 15px;
-}
-
-.button-group {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 15px;
-}
-
-.btn-action {
-  padding: 10px 20px;
-  background: var(--primary);
-  color: white;
-  border: none;
-  border-radius: var(--border-radius);
-  font-size: 14px;
-  font-weight: 500;
+.btn-action,
+.btn-ghost {
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 13px;
   cursor: pointer;
 }
 
-.btn-action:hover {
-  background: var(--secondary);
+.btn-action {
+  background: var(--primary);
+  color: white;
+  border: none;
+  font-weight: 500;
 }
 
-.result {
-  padding: 15px;
+.btn-ghost {
   background: var(--bg-secondary);
-  border-radius: var(--border-radius);
-  max-height: 400px;
-  overflow: auto;
-}
-
-.section-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 10px;
-}
-
-.result pre {
-  margin: 0;
-  font-family: 'Consolas', 'Monaco', monospace;
-  font-size: 13px;
   color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.pane-textarea,
+.pane-output {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  box-sizing: border-box;
+  overflow: auto;
+  resize: none;
   white-space: pre-wrap;
   word-break: break-all;
 }

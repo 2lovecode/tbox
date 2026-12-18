@@ -306,7 +306,7 @@ async function refresh() {
 }
 
 .hint {
-  color: #666;
+  color: var(--text-secondary);
   margin-top: 1rem;
 }
 

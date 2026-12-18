@@ -17,9 +17,9 @@ const isCompactView = ref(false);
 const searchResults = ref<Tool[]>([]);
 
 // 工具箱卡片：工具集成员合并为一张工具集卡片（位于成员首次出现的位置），其余成员隐藏
-type ToolCard = Tool & { suite?: ToolSuite };
+type ToolCard = Tool & { suite?: ToolSuite; matchedRoute?: string };
 
-const groupIntoSuites = (tools: Tool[]): ToolCard[] => {
+const groupIntoSuites = (tools: Tool[], preserveMatchedRoute = false): ToolCard[] => {
   const seen = new Set<string>();
   const cards: ToolCard[] = [];
   for (const tool of tools) {
@@ -30,6 +30,9 @@ const groupIntoSuites = (tools: Tool[]): ToolCard[] => {
     }
     if (seen.has(suite.id)) continue;
     seen.add(suite.id);
+    const matchedRoute = preserveMatchedRoute
+      ? suite.members.find((m) => m.toolId === tool.id)?.route
+      : undefined;
     cards.push({
       ...tool,
       name: suite.name,
@@ -38,6 +41,7 @@ const groupIntoSuites = (tools: Tool[]): ToolCard[] => {
       gradient: suite.gradient,
       tags: ['工具集', `${suite.members.length} 个工具`],
       suite,
+      matchedRoute,
     });
   }
   return cards;
@@ -47,8 +51,9 @@ const allCardCount = computed(() => groupIntoSuites(store.tools).length);
 
 // 计算属性 - 过滤后的工具列表
 const filteredTools = computed(() => {
-  const result = searchResults.value.length > 0 ? searchResults.value : store.tools;
-  return groupIntoSuites(result);
+  const isSearching = searchResults.value.length > 0;
+  const result = isSearching ? searchResults.value : store.tools;
+  return groupIntoSuites(result, isSearching);
 });
 
 // 监听搜索查询变化，使用Rust后端搜索
@@ -121,13 +126,14 @@ const routerMap: Record<number, string> = {
   33: 'charset-tools',
   34: 'json-to-query',
   35: 'coordinate-tools',
-  36: 'coordinate-visualizer'
+  36: 'coordinate-visualizer',
+  37: 'video-player'
 }
 
 const openTool = (tool: ToolCard) => {
   if (tool.suite) {
     isNavigating.value = true;
-    router.push({ path: tool.suite.members[0].route });
+    router.push({ path: tool.matchedRoute ?? tool.suite.members[0].route });
     setTimeout(() => {
       isNavigating.value = false;
     }, 500);

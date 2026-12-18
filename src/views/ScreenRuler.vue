@@ -1,7 +1,9 @@
 <script lang="ts" setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
-import PageHeader from '@/components/PageHeader.vue';
+import PageHeader from '@/components/PageHeader.vue'
+import { useToast } from '@/composables/useToast'
+import { useClipboard } from '@/composables/useClipboard';
 
 // 声明组件名,供 App.vue 的 <KeepAlive :exclude> 精确排除。
 // 本工具在 document 上挂了 mouseup/mousemove 监听并靠 onUnmounted 释放,
@@ -202,16 +204,11 @@ const removeMeasurement = (index: number) => {
 }
 
 const copyMeasurement = async (measurement: { width: number; height: number; unit: string }) => {
+  const { copy } = useClipboard()
   const text = `${formatMeasurement(measurement.width)} × ${formatMeasurement(measurement.height)}`
-  try {
-    await navigator.clipboard.writeText(text)
-    if ((window as any).$toast) {
-      (window as any).$toast('已复制到剪贴板')
-    }
-  } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('复制失败', 'error')
-    }
+  const ok = await copy(text)
+  if (!ok) {
+    useToast().error('复制失败')
   }
 }
 
@@ -425,7 +422,8 @@ watch(isActive, (newVal) => {
 }
 
 .controls-section {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: var(--border-radius);
   padding: 20px;
   box-shadow: var(--shadow);
@@ -447,16 +445,17 @@ watch(isActive, (newVal) => {
 
 .unit-selector label {
   font-weight: 500;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .unit-selector select {
   padding: 10px 15px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-size: 16px;
   cursor: pointer;
-  background: white;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .mode-selector {
@@ -507,15 +506,15 @@ watch(isActive, (newVal) => {
 .window-info {
   margin-top: 15px;
   padding-top: 15px;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--shell-divider, var(--border-color));
   display: flex;
   gap: 20px;
   font-size: 12px;
-  color: #666;
+  color: var(--text-secondary);
 }
 
 .instructions {
-  background: #e3f2fd;
+  background: color-mix(in srgb, var(--primary) 8%, var(--bg-secondary));
   border-left: 4px solid var(--primary);
   padding: 15px 20px;
   border-radius: 8px;
@@ -533,7 +532,7 @@ watch(isActive, (newVal) => {
 
 .instructions p {
   margin: 0;
-  color: var(--dark);
+  color: var(--text-primary);
   line-height: 1.6;
 }
 
@@ -591,7 +590,8 @@ watch(isActive, (newVal) => {
 }
 
 .measurements-section {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
   padding: 25px;
   box-shadow: var(--shadow);
@@ -606,7 +606,7 @@ watch(isActive, (newVal) => {
 
 .section-header h2 {
   font-size: 20px;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .clear-btn {
@@ -629,7 +629,7 @@ watch(isActive, (newVal) => {
 .empty-state {
   text-align: center;
   padding: 60px 20px;
-  color: var(--gray);
+  color: var(--text-secondary);
 }
 
 .empty-state i {
@@ -654,14 +654,14 @@ watch(isActive, (newVal) => {
   justify-content: space-between;
   align-items: center;
   padding: 15px 20px;
-  background: #f5f5f5;
+  background: var(--bg-secondary);
   border-radius: 8px;
   border-left: 4px solid var(--primary);
   transition: var(--transition);
 }
 
 .measurement-item:hover {
-  background: #eee;
+  background: color-mix(in srgb, var(--primary) 6%, var(--bg-secondary));
 }
 
 .measurement-content {

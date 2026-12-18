@@ -208,6 +208,7 @@ fn create_all_tables(conn: &Connection) -> Result<()> {
         // 2026-04-04 新增工具
         (35, "坐标距离计算", "计算经纬度之间的距离，支持WGS84、GCJ02、BD09坐标系统，以及多种距离计算方法。", "fas fa-globe", "linear-gradient(135deg, #4361ee, #4cc9f0)"),
         (36, "坐标可视化", "在地图上标注多个坐标点，支持批量粘贴坐标并展示。", "fas fa-map-marked-alt", "linear-gradient(135deg, #f72585, #7209b7)"),
+        (37, "视频播放器", "内置轻量级视频播放器，原生直放 MP4/MOV 并借助 FFmpeg 实时兼容 MKV、AVI、FLV、WMV 等全格式播放。", "fas fa-circle-play", "linear-gradient(135deg, #4361ee, #f72585)"),
     ];
 
     let tool_tags = vec![
@@ -261,6 +262,7 @@ fn create_all_tables(conn: &Connection) -> Result<()> {
         // 2026-04-04 新增工具的tags
         (35, 10), (35, 11),   // 坐标距离计算 - 测量 + 开发工具
         (36, 10), (36, 11),   // 坐标可视化 - 测量 + 开发工具
+        (37, 3),              // 视频播放器 - 视频处理
     ];
 
     let tool_categories = vec![
@@ -304,6 +306,7 @@ fn create_all_tables(conn: &Connection) -> Result<()> {
         // 2026-04-04 新增工具的categories
         (35, 5), // 坐标距离计算属于开发工具
         (36, 5), // 坐标可视化属于开发工具
+        (37, 2), // 视频播放器属于视频处理
     ];
     for (id, name, description, sort, icon) in categories {
         conn.execute(
@@ -562,6 +565,7 @@ fn add_missing_tools(conn: &Connection) -> Result<()> {
         // 2026-04-04 新增工具
         (35, "坐标距离计算", "计算经纬度之间的距离，支持WGS84、GCJ02、BD09坐标系统，以及多种距离计算方法。", "fas fa-globe", "linear-gradient(135deg, #4361ee, #4cc9f0)", 5, vec![10, 11]),
         (36, "坐标可视化", "在地图上标注多个坐标点，支持批量粘贴坐标并展示。", "fas fa-map-marked-alt", "linear-gradient(135deg, #f72585, #7209b7)", 5, vec![10, 11]),
+        (37, "视频播放器", "内置轻量级视频播放器，原生直放 MP4/MOV 并借助 FFmpeg 实时兼容 MKV、AVI、FLV、WMV 等全格式播放。", "fas fa-circle-play", "linear-gradient(135deg, #4361ee, #f72585)", 2, vec![3]),
     ];
 
     for (id, name, description, icon, gradient, category_id, tag_ids) in new_tools {

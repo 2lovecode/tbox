@@ -1,6 +1,10 @@
 <template>
   <div class="coordinate-visualizer">
-    <h2>坐标可视化</h2>
+    <PageHeader
+      title="坐标可视化"
+      description="批量粘贴坐标并在交互画布上标注点位、连线与测距"
+      :show-back="true"
+    />
 
     <div class="main-container">
       <div class="input-panel">
@@ -32,7 +36,10 @@
           </ul>
         </div>
 
-        <button @click="parseAndDisplay" class="parse-btn">解析并显示</button>
+        <div class="action-row">
+          <button @click="parseAndDisplay" class="parse-btn">解析并显示</button>
+          <button type="button" @click="loadSampleCoordinates" class="sample-btn">示例坐标</button>
+        </div>
 
         <div v-if="parsedPoints.length > 0" class="points-summary">
           <h4>已解析 {{ parsedPoints.length }} 个坐标点</h4>
@@ -81,7 +88,7 @@
             <!-- Grid -->
             <defs>
               <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse">
-                <path d="M 50 0 L 0 0 0 50" fill="none" stroke="#e0e0e0" stroke-width="0.5"/>
+                <path d="M 50 0 L 0 0 0 50" fill="none" stroke="var(--border-color)" stroke-width="0.6"/>
               </pattern>
             </defs>
             <rect width="100%" height="100%" fill="url(#grid)" />
@@ -108,7 +115,7 @@
                 :y="(line.y1 + line.y2) / 2 - 8"
                 text-anchor="middle"
                 class="distance-label-text"
-                :fill="line.isHighlighted ? '#f72585' : '#666'"
+                :fill="line.isHighlighted ? '#f72585' : 'var(--text-secondary)'"
               >
                 {{ line.distanceText }}
               </text>
@@ -121,7 +128,7 @@
                 :cy="point.y"
                 :r="selectedPoints.includes(idx) ? 12 : 8"
                 :fill="selectedPoints.includes(idx) ? '#4361ee' : '#f72585'"
-                stroke="white"
+                stroke="var(--surface-elevated, #ffffff)"
                 stroke-width="2"
                 class="point-marker"
                 @click="togglePointSelection(idx)"
@@ -163,6 +170,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import PageHeader from '@/components/PageHeader.vue';
 
 interface ParsedPoint {
   lat: number;
@@ -301,7 +309,7 @@ const displayLines = computed<DisplayLine[]>(() => {
           lines.push({
             x1: points[i].x, y1: points[i].y,
             x2: points[j].x, y2: points[j].y,
-            color: '#ccc',
+            color: '#94a3b8',
             isHighlighted: false,
             distanceText: dist < 1 ? `${(dist * 1000).toFixed(0)}m` : `${dist.toFixed(2)}km`
           });
@@ -615,6 +623,16 @@ function resetView() {
   mapWidth.value = 700;
   mapHeight.value = 550;
 }
+
+function loadSampleCoordinates() {
+  coordinateInput.value = [
+    '39.9042, 116.4074',
+    '39.9928, 116.3375',
+    '39.9150, 116.4970',
+    '39.8650, 116.3785',
+  ].join('\n');
+  parseAndDisplay();
+}
 </script>
 
 <style scoped>
@@ -628,20 +646,15 @@ function resetView() {
   box-sizing: border-box;
 }
 
-h2 {
-  margin-bottom: 20px;
-  color: var(--dark);
-}
-
 h3 {
   margin-bottom: 15px;
-  color: var(--gray);
+  color: var(--text-primary);
   font-size: 16px;
 }
 
 h4 {
   margin-bottom: 10px;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .main-container {
@@ -653,10 +666,11 @@ h4 {
 .input-panel {
   flex: 1;
   min-width: 380px;
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
   padding: 20px;
   border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow);
   max-height: 700px;
   overflow-y: auto;
 }
@@ -664,10 +678,11 @@ h4 {
 .map-panel {
   flex: 2;
   min-width: 500px;
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
   padding: 20px;
   border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
 }
@@ -680,7 +695,7 @@ h4 {
   display: block;
   margin-bottom: 5px;
   font-weight: 500;
-  color: var(--gray);
+  color: var(--text-secondary);
   font-size: 14px;
 }
 
@@ -688,8 +703,10 @@ h4 {
 .input-group textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   font-size: 14px;
   transition: border-color 0.2s;
 }
@@ -697,7 +714,7 @@ h4 {
 .input-group select:focus,
 .input-group textarea:focus {
   outline: none;
-  border-color: #1890ff;
+  border-color: var(--primary);
 }
 
 .input-group textarea {
@@ -706,12 +723,13 @@ h4 {
 }
 
 .format-hint {
-  background: #f5f5f5;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
   padding: 12px;
   border-radius: 6px;
   margin-bottom: 15px;
   font-size: 13px;
-  color: var(--gray);
+  color: var(--text-secondary);
 }
 
 .format-hint p {
@@ -724,10 +742,15 @@ h4 {
   padding-left: 20px;
 }
 
+.action-row {
+  display: flex;
+  gap: 10px;
+}
+
 .parse-btn {
-  width: 100%;
+  flex: 1;
   padding: 12px 24px;
-  background: #1890ff;
+  background: var(--primary);
   color: white;
   border: none;
   border-radius: 6px;
@@ -737,13 +760,29 @@ h4 {
 }
 
 .parse-btn:hover {
-  background: #40a9ff;
+  background: var(--secondary);
+}
+
+.sample-btn {
+  padding: 12px 16px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.sample-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .points-summary {
   margin-top: 20px;
   padding: 15px;
-  background: #f5f5f5;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
@@ -757,7 +796,7 @@ h4 {
   align-items: center;
   gap: 8px;
   padding: 5px 0;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .point-item:last-child {
@@ -780,15 +819,16 @@ h4 {
 .point-coord {
   font-family: monospace;
   font-size: 13px;
-  color: var(--dark);
+  color: var(--text-primary);
   flex: 1;
 }
 
 .select-point-btn {
   width: 28px;
   height: 28px;
-  border: none;
-  background: #e0e0e0;
+  border: 1px solid var(--border-color);
+  background: var(--surface-elevated, var(--bg-primary));
+  color: var(--text-secondary);
   border-radius: 4px;
   cursor: pointer;
   display: flex;
@@ -798,12 +838,13 @@ h4 {
 }
 
 .select-point-btn:hover {
-  background: #4361ee;
+  background: var(--primary);
+  border-color: var(--primary);
   color: white;
 }
 
 .selected-badge {
-  background: #4361ee;
+  background: var(--primary);
   color: white;
   padding: 2px 8px;
   border-radius: 10px;
@@ -812,7 +853,7 @@ h4 {
 
 .point-more {
   padding: 10px 0;
-  color: var(--gray);
+  color: var(--text-secondary);
   font-size: 13px;
   text-align: center;
 }
@@ -820,7 +861,7 @@ h4 {
 .distances-summary {
   margin-top: 20px;
   padding-top: 15px;
-  border-top: 1px solid #d0d0d0;
+  border-top: 1px solid var(--border-color);
 }
 
 .distance-list {
@@ -834,28 +875,30 @@ h4 {
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   font-size: 13px;
 }
 
 .distance-item.total {
-  background: #4361ee;
+  background: var(--primary);
+  border-color: var(--primary);
   color: white;
   font-weight: 600;
 }
 
 .distance-item.total .distance-meters {
-  color: rgba(255,255,255,0.8);
+  color: rgba(255,255,255,0.85);
 }
 
 .distance-label {
-  color: var(--gray);
+  color: var(--text-secondary);
   min-width: 80px;
 }
 
 .distance-item.total .distance-label {
-  color: rgba(255,255,255,0.9);
+  color: rgba(255,255,255,0.92);
 }
 
 .distance-value {
@@ -868,7 +911,7 @@ h4 {
 }
 
 .distance-meters {
-  color: var(--gray);
+  color: var(--text-secondary);
   font-size: 12px;
 }
 
@@ -878,7 +921,7 @@ h4 {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: var(--gray);
+  color: var(--text-secondary);
   min-height: 400px;
 }
 
@@ -893,13 +936,14 @@ h4 {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #fafafa;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   overflow: auto;
 }
 
 .coordinate-map {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
   border-radius: 4px;
 }
 
@@ -915,7 +959,7 @@ h4 {
 .point-label {
   font-size: 12px;
   font-weight: 600;
-  fill: #333;
+  fill: var(--text-primary);
 }
 
 .distance-label-text {
@@ -929,7 +973,7 @@ h4 {
   align-items: center;
   margin-top: 15px;
   padding-top: 15px;
-  border-top: 1px solid #e0e0e0;
+  border-top: 1px solid var(--border-color);
   flex-wrap: wrap;
 }
 
@@ -941,14 +985,16 @@ h4 {
 
 .control-group label {
   font-size: 14px;
-  color: var(--gray);
+  color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .control-group select {
   padding: 8px 12px;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   font-size: 13px;
 }
 
@@ -958,7 +1004,7 @@ h4 {
   gap: 8px;
   cursor: pointer;
   font-size: 14px;
-  color: var(--gray);
+  color: var(--text-secondary);
 }
 
 .checkbox-label input {
@@ -968,16 +1014,18 @@ h4 {
 
 .control-btn {
   padding: 8px 16px;
-  background: #f5f5f5;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .control-btn:hover {
-  background: #e0e0e0;
+  background: var(--bg-tertiary);
+  border-color: var(--primary);
 }
 
 .map-info {
@@ -985,15 +1033,15 @@ h4 {
   gap: 20px;
   margin-top: 10px;
   font-size: 12px;
-  color: var(--gray);
+  color: var(--text-secondary);
 }
 
 .error {
   margin-top: 15px;
   padding: 12px;
-  background: #fff2f0;
-  border: 1px solid #ffccc7;
-  color: #ff4d4f;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 35%, transparent);
+  color: var(--danger, #dc2626);
   border-radius: 6px;
   font-size: 14px;
 }

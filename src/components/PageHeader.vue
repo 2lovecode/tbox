@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router'
 
 defineProps<{
   title: string
+  description?: string
   showBack?: boolean
 }>()
 
@@ -17,10 +18,13 @@ const goBack = () => {
   <div class="page-header">
     <div class="header-content">
       <div class="header-left">
-        <button v-if="showBack" @click="goBack" class="back-btn">
+        <button v-if="showBack" @click="goBack" class="back-btn" aria-label="返回">
           <i class="fas fa-arrow-left"></i>
         </button>
-        <h1>{{ title }}</h1>
+        <div class="header-titles">
+          <h1>{{ title }}</h1>
+          <p v-if="description" class="header-desc">{{ description }}</p>
+        </div>
       </div>
     </div>
   </div>
@@ -28,7 +32,7 @@ const goBack = () => {
 
 <style scoped>
 .page-header {
-  margin-bottom: 30px;
+  margin-bottom: 20px;
 }
 
 .header-content {
@@ -40,34 +44,49 @@ const goBack = () => {
 .header-left {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 14px;
+}
+
+.header-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .back-btn {
-  width: 40px;
-  height: 40px;
-  border: none;
-  background: white;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--shell-divider, var(--border-color));
+  background: var(--surface-elevated, var(--bg-primary));
   border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--gray);
+  color: var(--text-secondary);
   transition: var(--transition);
-  box-shadow: var(--shadow);
+  flex-shrink: 0;
 }
 
 .back-btn:hover {
   background: var(--primary);
+  border-color: var(--primary);
   color: white;
-  transform: translateX(-3px);
+  transform: translateX(-2px);
 }
 
 .page-header h1 {
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 700;
-  color: var(--dark);
+  color: var(--text-primary);
   margin: 0;
+  line-height: 1.25;
+}
+
+.header-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.45;
 }
 </style>

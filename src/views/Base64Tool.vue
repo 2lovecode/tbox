@@ -206,8 +206,8 @@ const loadExample = () => {
 .mode-btn {
   flex: 1;
   padding: 15px 20px;
-  background: white;
-  border: 2px solid #e0e0e0;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 2px solid var(--border-color);
   border-radius: 8px;
   cursor: pointer;
   display: flex;
@@ -215,7 +215,7 @@ const loadExample = () => {
   justify-content: center;
   gap: 10px;
   font-size: 16px;
-  color: var(--gray);
+  color: var(--text-secondary);
   transition: var(--transition);
 }
 
@@ -241,7 +241,8 @@ const loadExample = () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
   padding: 16px 20px;
   box-shadow: var(--shadow);
@@ -272,7 +273,7 @@ const loadExample = () => {
 
 .section-header h3 {
   font-size: 18px;
-  color: var(--dark);
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -283,9 +284,9 @@ const loadExample = () => {
 
 .action-btn {
   padding: 6px 12px;
-  background: #f5f5f5;
-  color: var(--dark);
-  border: none;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   cursor: pointer;
   font-size: 14px;
@@ -296,7 +297,8 @@ const loadExample = () => {
 }
 
 .action-btn:hover {
-  background: #e0e0e0;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .process-btn {
@@ -329,7 +331,7 @@ const loadExample = () => {
 }
 
 .info-box {
-  background: #e3f2fd;
+  background: color-mix(in srgb, var(--primary) 8%, var(--bg-secondary));
   border-left: 4px solid var(--primary);
   padding: 20px;
   border-radius: 8px;
@@ -345,20 +347,20 @@ const loadExample = () => {
 
 .info-box h4 {
   margin: 0 0 10px 0;
-  color: var(--dark);
+  color: var(--text-primary);
   font-size: 16px;
 }
 
 .info-box p {
   margin: 0 0 10px 0;
-  color: var(--dark);
+  color: var(--text-secondary);
   line-height: 1.6;
 }
 
 .info-box ul {
   margin: 0;
   padding-left: 20px;
-  color: var(--dark);
+  color: var(--text-secondary);
 }
 
 .info-box li {

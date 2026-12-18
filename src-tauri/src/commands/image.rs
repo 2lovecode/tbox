@@ -16,7 +16,7 @@ pub async fn compress_image(
     _app: AppHandle,
     input_path: String,
     output_path: Option<String>,
-    _quality: Option<u8>,
+    quality: Option<u8>,
     max_width: Option<u32>,
     max_height: Option<u32>,
 ) -> Result<ImageCompressResult, String> {
@@ -57,12 +57,28 @@ pub async fn compress_image(
         path
     };
 
-    // 保存压缩后的图片
-    // image 0.25 版本使用 save 方法
+    // 保存压缩后的图片（JPEG 按 quality 实际编码）
     let output_path_str = output.to_string_lossy().to_string();
-    resized_img
-        .save(&output_path_str)
-        .map_err(|e| format!("无法保存图片: {}", e))?;
+    let is_jpeg = output
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| matches!(s.to_lowercase().as_str(), "jpg" | "jpeg"))
+        .unwrap_or(true);
+    if is_jpeg {
+        let q = quality.unwrap_or(80).clamp(1, 100);
+        let file = std::fs::File::create(&output)
+            .map_err(|e| format!("无法创建输出文件: {}", e))?;
+        let mut writer = std::io::BufWriter::new(file);
+        let encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut writer, q);
+        resized_img
+            .to_rgb8()
+            .write_with_encoder(encoder)
+            .map_err(|e| format!("无法编码 JPEG 图片: {}", e))?;
+    } else {
+        resized_img
+            .save(&output_path_str)
+            .map_err(|e| format!("无法保存图片: {}", e))?;
+    }
 
     // 读取压缩后的文件大小
     let compressed_size = std::fs::metadata(&output)

@@ -1,5 +1,5 @@
 <template>
-  <div class="code-editor" :class="{ 'dark': isDark }">
+  <div class="code-editor">
     <textarea
       v-if="!readOnly"
       v-model="internalValue"
@@ -36,7 +36,6 @@ const emit = defineEmits<{
 }>()
 
 const internalValue = ref(props.modelValue)
-const isDark = ref(document.documentElement.classList.contains('dark'))
 
 watch(() => props.modelValue, (newValue) => {
   internalValue.value = newValue
@@ -52,16 +51,11 @@ function onInput(event: Event) {
 <style scoped>
 .code-editor {
   width: 100%;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-color);
   border-radius: 0.5rem;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--code-bg, var(--bg-secondary));
   transition: border-color 0.2s, background-color 0.2s;
-}
-
-.code-editor.dark {
-  border-color: #374151;
-  background: #1f2937;
 }
 
 .code-textarea {
@@ -74,15 +68,13 @@ function onInput(event: Event) {
   outline: none;
   resize: vertical;
   background: transparent;
-  color: #1f2937;
-}
-
-.code-editor.dark .code-textarea {
-  color: #f3f4f6;
+  color: var(--code-fg, var(--text-primary));
+  box-sizing: border-box;
 }
 
 .code-textarea::placeholder {
-  color: #9ca3af;
+  color: var(--text-secondary);
+  opacity: 0.75;
 }
 
 .code-display {
@@ -92,16 +84,12 @@ function onInput(event: Event) {
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
   font-size: 0.875rem;
   line-height: 1.5;
-  color: #1f2937;
-}
-
-.code-editor.dark .code-display {
-  color: #f3f4f6;
+  color: var(--code-fg, var(--text-primary));
 }
 
 .code-textarea:focus-visible,
 .code-editor:focus-within {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 </style>

@@ -1,6 +1,6 @@
 <template>
   <div class="uuid-tools">
-    <h2>UUID 工具</h2>
+    <PageHeader title="UUID 工具" description="UUID v4/v7/v5 生成、批量生成、校验、版本检测与 Base64 转换" :show-back="true" />
 
     <div class="tabs">
       <button
@@ -149,6 +149,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import PageHeader from '@/components/PageHeader.vue';
 import CopyButton from '@/components/CopyButton.vue';
 import { useClipboard } from '@/composables/useClipboard';
 import { useToolShortcuts } from '@/composables/useToolShortcuts';
@@ -311,21 +312,23 @@ async function generateNil() {
   display: flex;
   gap: 10px;
   margin-bottom: 20px;
-  border-bottom: 2px solid #e0e0e0;
+  border-bottom: 1px solid var(--shell-divider, var(--border-color));
   padding-bottom: 10px;
   flex-wrap: wrap;
 }
 
 .tabs button {
   padding: 8px 16px;
-  border: none;
-  background: #f0f0f0;
+  border: 1px solid var(--border-color);
+  background: var(--surface-elevated, var(--bg-primary));
+  color: var(--text-secondary);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .tabs button.active {
-  background: #1890ff;
+  background: var(--primary);
+  border-color: var(--primary);
   color: white;
 }
 
@@ -347,22 +350,24 @@ async function generateNil() {
 .input-group select {
   width: 100%;
   max-width: 500px;
-  padding: 8px;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 button {
   padding: 8px 16px;
-  background: #1890ff;
+  background: var(--primary);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
 button:hover {
-  background: #40a9ff;
+  background: var(--secondary);
 }
 
 .copy-btn {
@@ -380,8 +385,9 @@ button:hover {
 .result {
   margin-top: 20px;
   padding: 15px;
-  background: #f5f5f5;
-  border-radius: 4px;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
 }
 
 .result-header {
@@ -400,15 +406,16 @@ button:hover {
   display: flex;
   align-items: center;
   padding: 8px;
-  background: white;
+  background: var(--bg-secondary);
   margin-bottom: 5px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
 .batch-item .index {
   font-weight: bold;
   margin-right: 10px;
   min-width: 30px;
+  color: var(--text-secondary);
 }
 
 .batch-item code {
@@ -419,34 +426,36 @@ button:hover {
 code {
   display: block;
   padding: 10px;
-  background: white;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 6px;
   font-size: 14px;
   word-break: break-all;
 }
 
 .success {
   padding: 10px;
-  background: #f6ffed;
-  border: 1px solid #b7eb8f;
-  color: #52c41a;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--success, #16a34a) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--success, #16a34a) 35%, transparent);
+  color: var(--success, #16a34a);
+  border-radius: 6px;
 }
 
 .fail {
   padding: 10px;
-  background: #fff2f0;
-  border: 1px solid #ffccc7;
-  color: #ff4d4f;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 35%, transparent);
+  color: var(--danger, #dc2626);
+  border-radius: 6px;
 }
 
 .version-info {
   padding: 10px;
-  background: white;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 6px;
   font-size: 16px;
   font-weight: bold;
 }
@@ -454,9 +463,9 @@ code {
 .error {
   margin-top: 20px;
   padding: 10px;
-  background: #fff2f0;
-  border: 1px solid #ffccc7;
-  color: #ff4d4f;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 35%, transparent);
+  color: var(--danger, #dc2626);
+  border-radius: 6px;
 }
 </style>

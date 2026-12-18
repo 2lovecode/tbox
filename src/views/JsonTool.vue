@@ -388,8 +388,8 @@ const swapInputOutput = () => {
   flex: 1;
   min-width: 120px;
   padding: 15px 20px;
-  background: white;
-  border: 2px solid #e0e0e0;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 2px solid var(--border-color);
   border-radius: 8px;
   cursor: pointer;
   display: flex;
@@ -397,7 +397,7 @@ const swapInputOutput = () => {
   justify-content: center;
   gap: 10px;
   font-size: 16px;
-  color: var(--gray);
+  color: var(--text-secondary);
   transition: var(--transition);
 }
 
@@ -413,7 +413,8 @@ const swapInputOutput = () => {
 }
 
 .tool-content {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
   padding: 25px;
   box-shadow: var(--shadow);
@@ -433,7 +434,7 @@ const swapInputOutput = () => {
 
 .section-header h3 {
   font-size: 18px;
-  color: var(--dark);
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -444,9 +445,9 @@ const swapInputOutput = () => {
 
 .action-btn {
   padding: 6px 12px;
-  background: #f5f5f5;
-  color: var(--dark);
-  border: none;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   cursor: pointer;
   font-size: 14px;
@@ -457,7 +458,8 @@ const swapInputOutput = () => {
 }
 
 .action-btn:hover {
-  background: #e0e0e0;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .json-input,
@@ -465,27 +467,29 @@ const swapInputOutput = () => {
   width: 100%;
   min-height: 300px;
   padding: 15px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-family: 'Courier New', monospace;
   font-size: 14px;
   line-height: 1.6;
   resize: vertical;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .json-input:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.1);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
 .json-output {
-  background: #f8f9fa;
-  color: var(--dark);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .controls-section {
-  background: #f8f9fa;
+  background: var(--bg-secondary);
   padding: 15px;
   border-radius: 8px;
   margin-bottom: 20px;
@@ -499,19 +503,21 @@ const swapInputOutput = () => {
 
 .control-group label {
   font-weight: 500;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .control-group input {
   width: 80px;
   padding: 8px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   font-size: 14px;
+  background: var(--surface-elevated, var(--bg-primary));
+  color: var(--text-primary);
 }
 
 .control-group span {
-  color: var(--gray);
+  color: var(--text-secondary);
   font-size: 14px;
 }
 
@@ -550,8 +556,8 @@ const swapInputOutput = () => {
 
 .error-message {
   padding: 20px;
-  background: #fee;
-  color: #c33;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  color: var(--danger, #dc2626);
   border-radius: 8px;
   text-align: center;
 }

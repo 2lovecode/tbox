@@ -39,8 +39,8 @@ const shortcuts = useKeyboardShortcuts()
 
 // 不参与 keep-alive 缓存的工具:这些工具靠 onUnmounted 清理定时器/
 // 全局事件监听,keep-alive 下切走不会触发卸载,会导致后台定时器空转、
-// document 监听泄漏等问题。其余无副作用的工具进入缓存,切换时保留输入。
-const excludedFromCache = ['NetworkSpeedTest', 'ScreenRuler', 'FileRecovery', 'VideoConverter']
+// document 监听泄漏等问题。其余无副作用或由 activated/deactivated 精确管理的工具进入缓存。
+const excludedFromCache = ['NetworkSpeedTest', 'ScreenRuler', 'FileRecovery', 'VideoPlayer']
 
 // 工具数据
 const tools = ref<Tool[]>([]);

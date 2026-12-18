@@ -84,11 +84,19 @@ async function handleClick() {
   line-height: 1.2;
 }
 .copy-button[disabled] { opacity: 0.5; cursor: not-allowed; }
-.copy-button--action { background: #f5f5f5; color: var(--dark); }
-.copy-button--action:hover:not([disabled]) { background: #e0e0e0; }
+.copy-button--action {
+  background: color-mix(in srgb, var(--text-secondary) 12%, transparent);
+  color: var(--text-primary);
+}
+.copy-button--action:hover:not([disabled]) {
+  background: color-mix(in srgb, var(--text-secondary) 22%, transparent);
+}
 .copy-button--primary { background: var(--primary); color: white; }
 .copy-button--primary:hover:not([disabled]) { background: var(--secondary); }
-.copy-button.is-success { background: #67c23a; color: white; }
-.copy-button--action.is-success { background: rgba(103, 194, 58, 0.18); color: #3d8d2c; }
+.copy-button.is-success { background: var(--success, #16a34a); color: white; }
+.copy-button--action.is-success {
+  background: color-mix(in srgb, var(--success, #16a34a) 18%, transparent);
+  color: var(--success, #16a34a);
+}
 .copy-button__label { display: inline-block; }
 </style>

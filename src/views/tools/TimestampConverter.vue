@@ -1,9 +1,10 @@
 <template>
   <div class="tool-container">
-    <div class="tool-header">
-      <h1>时间戳转换</h1>
-      <p>支持时区转换和多种格式</p>
-    </div>
+    <PageHeader
+      title="时间戳转换"
+      description="支持时区转换、实时时钟与多种日期格式"
+      :show-back="true"
+    />
 
     <div class="tool-content">
       <!-- 实时时钟 -->
@@ -145,7 +146,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
+import PageHeader from '@/components/PageHeader.vue';
 import { useClipboard } from '@/composables/useClipboard';
 import { useToolShortcuts } from '@/composables/useToolShortcuts';
 import LiveClock from '@/components/LiveClock.vue';
@@ -337,6 +339,12 @@ const formatExamples = computed(() => {
   ];
 });
 
+watch([inputTimestampUnit, outputTimezone], () => {
+  if (timestampInput.value.trim()) {
+    handleTimestampInput();
+  }
+});
+
 </script>
 
 <style scoped>
@@ -348,21 +356,6 @@ const formatExamples = computed(() => {
   margin: 0 auto;
   padding: 20px;
   box-sizing: border-box;
-}
-
-.tool-header {
-  margin-bottom: 15px;
-}
-
-.tool-header h1 {
-  font-size: 20px;
-  color: var(--text-primary);
-  margin-bottom: 4px;
-}
-
-.tool-header p {
-  color: var(--text-secondary);
-  font-size: 12px;
 }
 
 .tool-content {
@@ -632,7 +625,7 @@ const formatExamples = computed(() => {
   width: 16px;
   left: 3px;
   bottom: 3px;
-  background-color: white;
+  background-color: #ffffff; /* high-contrast toggle thumb */
   transition: 0.3s;
   border-radius: 50%;
 }

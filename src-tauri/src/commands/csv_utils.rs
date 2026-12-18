@@ -73,7 +73,13 @@ pub fn json_to_csv(input: String, has_header: bool) -> Result<String, String> {
                     for obj in array {
                         if let Some(o) = obj.as_object() {
                             let row: Vec<String> = headers.iter()
-                                .map(|h| o.get(h).and_then(|v| v.as_str()).unwrap_or("").to_string())
+                                .map(|h| match o.get(h) {
+                                    Some(Value::String(s)) => s.clone(),
+                                    Some(Value::Null) | None => String::new(),
+                                    Some(Value::Number(n)) => n.to_string(),
+                                    Some(Value::Bool(b)) => b.to_string(),
+                                    Some(other) => other.to_string(),
+                                })
                                 .collect();
 
                             wtr.write_record(&row)
@@ -152,4 +158,15 @@ pub fn csv_stats(input: String) -> Result<serde_json::Value, String> {
         "rows": row_count,
         "total_cells": column_count * row_count
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_json_to_csv_preserves_numbers_and_bools() {
+        let out = json_to_csv(r#"[{"name":"Alice","age":30,"active":true}]"#.to_string(), true).unwrap();
+        assert!(out.contains("Alice,30,true"));
+    }
 }

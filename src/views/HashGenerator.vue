@@ -1,5 +1,6 @@
 <script lang="ts" setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
+import { invoke } from '@tauri-apps/api/core'
 import PageHeader from '@/components/PageHeader.vue'
 import CodeEditor from '@/components/CodeEditor.vue'
 import CopyButton from '@/components/CopyButton.vue'
@@ -8,12 +9,21 @@ import { useToast } from '@/composables/useToast'
 import { useToolShortcuts } from '@/composables/useToolShortcuts'
 
 const input = ref('')
-const hashResults = ref<Record<string, string>>({})
+const rawResults = ref<Record<string, string>>({})
 const selectedAlgorithm = ref('all')
+const uppercase = ref(false)
 const isProcessing = ref(false)
 
 const toast = useToast()
 const { copy } = useClipboard()
+
+const hashResults = computed(() => {
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(rawResults.value)) {
+    out[k] = uppercase.value ? v.toUpperCase() : v.toLowerCase()
+  }
+  return out
+})
 
 useToolShortcuts(
   '/hash-generator',
@@ -38,89 +48,79 @@ const algorithms = [
   { value: 'sha1', label: 'SHA-1' },
   { value: 'sha256', label: 'SHA-256' },
   { value: 'sha384', label: 'SHA-384' },
-  { value: 'sha512', label: 'SHA-512' }
+  { value: 'sha512', label: 'SHA-512' },
 ]
 
-const generateHash = async () => {
+function bufferToHex(buffer: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+async function computeSha384(text: string): Promise<string> {
+  const data = new TextEncoder().encode(text)
+  const buf = await crypto.subtle.digest('SHA-384', data)
+  return bufferToHex(buf)
+}
+
+async function generateHash() {
   if (!input.value) {
     toast.warning('请输入要计算哈希值的内容')
     return
   }
 
   isProcessing.value = true
-
   try {
-    const encoder = new TextEncoder()
-    const data = encoder.encode(input.value)
-
+    const val = input.value
     if (selectedAlgorithm.value === 'all') {
-      // 生成所有哈希
-      const results: Record<string, string> = {}
-
-      // MD5 (不使用 SubtleCrypto，使用简单的实现)
-      results['MD5'] = await md5(input.value)
-
-      // SHA-1
-      const sha1Buffer = await crypto.subtle.digest('SHA-1', data)
-      results['SHA-1'] = bufferToHex(sha1Buffer)
-
-      // SHA-256
-      const sha256Buffer = await crypto.subtle.digest('SHA-256', data)
-      results['SHA-256'] = bufferToHex(sha256Buffer)
-
-      // SHA-384
-      const sha384Buffer = await crypto.subtle.digest('SHA-384', data)
-      results['SHA-384'] = bufferToHex(sha384Buffer)
-
-      // SHA-512
-      const sha512Buffer = await crypto.subtle.digest('SHA-512', data)
-      results['SHA-512'] = bufferToHex(sha512Buffer)
-
-      hashResults.value = results
+      const [md5, sha1, sha256, sha384, sha512] = await Promise.all([
+        invoke<string>('md5_hash', { input: val }),
+        invoke<string>('sha1_hash', { input: val }),
+        invoke<string>('sha256_hash', { input: val }),
+        computeSha384(val),
+        invoke<string>('sha512_hash', { input: val }),
+      ])
+      rawResults.value = {
+        MD5: md5,
+        'SHA-1': sha1,
+        'SHA-256': sha256,
+        'SHA-384': sha384,
+        'SHA-512': sha512,
+      }
+    } else if (selectedAlgorithm.value === 'md5') {
+      rawResults.value = { MD5: await invoke<string>('md5_hash', { input: val }) }
+    } else if (selectedAlgorithm.value === 'sha1') {
+      rawResults.value = { 'SHA-1': await invoke<string>('sha1_hash', { input: val }) }
+    } else if (selectedAlgorithm.value === 'sha256') {
+      rawResults.value = { 'SHA-256': await invoke<string>('sha256_hash', { input: val }) }
+    } else if (selectedAlgorithm.value === 'sha384') {
+      rawResults.value = { 'SHA-384': await computeSha384(val) }
     } else {
-      // 生成单个哈希
-      const algorithm = selectedAlgorithm.value.toUpperCase().replace('-', '')
-      const buffer = await crypto.subtle.digest(selectedAlgorithm.value, data)
-      hashResults.value = { [algorithm]: bufferToHex(buffer) }
+      rawResults.value = { 'SHA-512': await invoke<string>('sha512_hash', { input: val }) }
     }
-
     toast.success('哈希值生成成功')
   } catch (error) {
-    toast.error('生成失败: ' + (error as Error).message)
+    toast.error(`生成失败：${error instanceof Error ? error.message : String(error)}`)
   } finally {
     isProcessing.value = false
   }
 }
 
-const bufferToHex = (buffer: ArrayBuffer): string => {
-  const bytes = new Uint8Array(buffer)
-  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
-}
-
-// 简单的 MD5 实现
-const md5 = async (message: string): Promise<string> => {
-  // 这里使用简化的实现，实际应用中应该使用更完整的 MD5 库
-  const msgBuffer = new TextEncoder().encode(message)
-  const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer)
-  const hashArray = Array.from(new Uint8Array(hashBuffer))
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').substring(0, 32)
-}
-
-// 复制按钮已切到 <CopyButton> + useClipboard，不需要本地函数。
-
-const clear = () => {
+function clear() {
   input.value = ''
-  hashResults.value = {}
+  rawResults.value = {}
 }
 
-const loadExample = () => {
+function loadExample() {
   input.value = 'Hello World!'
 }
 </script>
 
 <template>
   <div class="hash-generator">
-    <PageHeader title="哈希生成器" :show-back="true" />
+    <PageHeader
+      title="哈希生成器"
+      description="支持标准 MD5、SHA-1、SHA-256、SHA-384、SHA-512 摘要计算与大小写切换"
+      :show-back="true"
+    />
 
     <div class="settings">
       <div class="setting-group">
@@ -131,29 +131,30 @@ const loadExample = () => {
           </option>
         </select>
       </div>
+      <label class="upper-chk">
+        <input type="checkbox" v-model="uppercase" />
+        大写十六进制输出
+      </label>
     </div>
 
     <div class="input-section">
       <div class="section-header">
         <h3>输入内容</h3>
         <div class="section-actions">
-          <button @click="loadExample" class="action-btn">
+          <button type="button" @click="loadExample" class="action-btn">
             <i class="fas fa-code"></i> 示例
           </button>
-          <button @click="clear" class="action-btn">
+          <button type="button" @click="clear" class="action-btn">
             <i class="fas fa-trash"></i> 清空
           </button>
         </div>
       </div>
-      <CodeEditor
-        v-model="input"
-        placeholder="输入要计算哈希值的内容..."
-        :minHeight="'200px'"
-      />
+      <CodeEditor v-model="input" placeholder="输入要计算哈希值的内容..." :rows="8" />
     </div>
 
     <div class="action-section">
       <button
+        type="button"
         @click="generateHash"
         :disabled="!input || isProcessing"
         class="generate-btn"
@@ -186,17 +187,9 @@ const loadExample = () => {
       <i class="fas fa-info-circle"></i>
       <div>
         <h4>关于哈希算法</h4>
-        <p>哈希函数将任意长度的数据映射为固定长度的哈希值。不同的输入会产生不同的哈希值，即使输入只有微小的变化。</p>
-        <h4>常见用途:</h4>
-        <ul>
-          <li>数据完整性验证</li>
-          <li>密码存储（加盐哈希）</li>
-          <li>数字签名</li>
-          <li>文件校验</li>
-          <li>区块链技术</li>
-        </ul>
+        <p>哈希函数将任意长度数据映射为固定长度摘要，常用于数据完整性校验与数字签名。</p>
         <p class="warning">
-          <strong>注意:</strong> MD5 和 SHA-1 已被认为不够安全，不建议用于安全敏感的场景。推荐使用 SHA-256 或更强的算法。
+          <strong>提示：</strong>MD5 与 SHA-1 仅建议用于非安全场景的文件校验，安全敏感场景请使用 SHA-256 及以上算法。
         </p>
       </div>
     </div>
@@ -205,7 +198,6 @@ const loadExample = () => {
 
 <style scoped>
 .hash-generator {
-  /* 壳层 body/main-wrapper 为 overflow:hidden，本页自行承担纵向滚动 */
   height: 100%;
   overflow-y: auto;
   width: min(1400px, 100%);
@@ -217,46 +209,60 @@ const loadExample = () => {
 .settings {
   display: flex;
   gap: 20px;
-  margin-bottom: 30px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
 }
 
 .setting-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
-.setting-group label {
+.setting-group label,
+.upper-chk {
+  font-size: 13px;
   font-weight: 500;
-  color: var(--dark);
+  color: var(--text-secondary);
+}
+
+.upper-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 10px;
+  cursor: pointer;
 }
 
 .setting-group select {
-  padding: 10px 15px;
-  border: 1px solid #ddd;
+  padding: 9px 14px;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  font-size: 16px;
-  background: white;
+  font-size: 14px;
+  background: var(--surface-elevated, var(--bg-primary));
+  color: var(--text-primary);
 }
 
 .input-section {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
-  padding: 20px;
+  padding: 18px;
   box-shadow: var(--shadow);
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 15px;
+  margin-bottom: 12px;
 }
 
 .section-header h3 {
-  font-size: 18px;
-  color: var(--dark);
+  font-size: 16px;
+  color: var(--text-primary);
   margin: 0;
 }
 
@@ -267,170 +273,136 @@ const loadExample = () => {
 
 .action-btn {
   padding: 6px 12px;
-  background: #f5f5f5;
-  color: var(--dark);
-  border: none;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   cursor: pointer;
-  font-size: 14px;
-  display: flex;
+  font-size: 13px;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: var(--transition);
 }
 
 .action-btn:hover {
-  background: #e0e0e0;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .action-section {
-  margin-bottom: 30px;
+  margin-bottom: 22px;
 }
 
 .generate-btn {
   width: 100%;
-  padding: 15px;
+  padding: 13px;
   background: var(--primary);
   color: white;
   border: none;
   border-radius: 8px;
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  transition: var(--transition);
+  gap: 8px;
 }
 
 .generate-btn:hover:not(:disabled) {
   background: var(--secondary);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(67, 97, 238, 0.3);
 }
 
 .generate-btn:disabled {
-  background: #ccc;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 .results-section {
-  margin-bottom: 30px;
+  margin-bottom: 22px;
 }
 
 .results-section h3 {
-  font-size: 20px;
-  color: var(--dark);
-  margin-bottom: 20px;
+  font-size: 17px;
+  color: var(--text-primary);
+  margin: 0 0 14px;
 }
 
 .hash-cards {
   display: grid;
-  gap: 15px;
+  gap: 12px;
 }
 
 .hash-card {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
-  padding: 20px;
+  padding: 16px;
   box-shadow: var(--shadow);
-  transition: var(--transition);
-}
-
-.hash-card:hover {
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
 }
 
 .hash-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 15px;
+  margin-bottom: 10px;
 }
 
 .hash-header h4 {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--primary);
   margin: 0;
 }
 
-.copy-btn {
-  padding: 6px 12px;
-  background: var(--primary);
-  color: white;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  transition: var(--transition);
-}
-
-.copy-btn:hover {
-  background: var(--secondary);
-}
-
 .hash-value {
-  background: #f8f9fa;
-  border: 1px solid #e0e0e0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  padding: 15px;
+  padding: 12px;
   word-break: break-all;
 }
 
 .hash-value code {
-  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
-  font-size: 14px;
-  color: var(--dark);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13.5px;
+  color: var(--text-primary);
 }
 
 .info-box {
-  background: #e3f2fd;
+  background: color-mix(in srgb, var(--primary) 8%, var(--bg-secondary));
   border-left: 4px solid var(--primary);
-  padding: 20px;
+  padding: 16px 18px;
   border-radius: 8px;
   display: flex;
-  gap: 15px;
+  gap: 14px;
 }
 
 .info-box i {
   color: var(--primary);
-  font-size: 24px;
+  font-size: 20px;
   flex-shrink: 0;
 }
 
 .info-box h4 {
-  margin: 0 0 10px 0;
-  color: var(--dark);
-  font-size: 16px;
+  margin: 0 0 8px 0;
+  color: var(--text-primary);
+  font-size: 15px;
 }
 
 .info-box p {
-  margin: 0 0 10px 0;
-  color: var(--dark);
-  line-height: 1.6;
-}
-
-.info-box ul {
-  margin: 0 0 10px 0;
-  padding-left: 20px;
-  color: var(--dark);
-}
-
-.info-box li {
-  margin-bottom: 5px;
-  line-height: 1.6;
+  margin: 0 0 8px 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .info-box .warning {
-  margin: 10px 0 0 0;
+  margin: 8px 0 0 0;
   padding: 10px;
-  background: #fff3cd;
-  border-left: 3px solid #ffc107;
+  background: color-mix(in srgb, var(--warning, #b45309) 12%, transparent);
+  border-left: 3px solid var(--warning, #b45309);
   border-radius: 4px;
+  color: var(--text-primary);
 }
 </style>

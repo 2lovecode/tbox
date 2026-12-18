@@ -1,6 +1,6 @@
 <template>
   <div class="number-tools">
-    <h2>数值转换工具</h2>
+    <PageHeader title="数值转换工具" description="十进制/十六进制/二进制/八进制互转、科学计数法、罗马数字与分数转换" :show-back="true" />
 
     <div class="tabs">
       <button
@@ -46,7 +46,10 @@
       <button @click="convertScientific">转换为小数</button>
       <div v-if="result" class="result">
         <h4>结果:</h4>
-        <code>{{ result }}</code>
+        <div class="result-row">
+          <code>{{ result }}</code>
+          <CopyButton :text="result" label="复制" variant="action" />
+        </div>
       </div>
     </div>
 
@@ -67,7 +70,10 @@
 
       <div v-if="result" class="result">
         <h4>结果:</h4>
-        <code>{{ result }}</code>
+        <div class="result-row">
+          <code>{{ result }}</code>
+          <CopyButton :text="result" label="复制" variant="action" />
+        </div>
       </div>
     </div>
 
@@ -92,7 +98,10 @@
 
       <div v-if="result" class="result">
         <h4>结果:</h4>
-        <code>{{ result }}</code>
+        <div class="result-row">
+          <code>{{ result }}</code>
+          <CopyButton :text="result" label="复制" variant="action" />
+        </div>
       </div>
     </div>
 
@@ -105,6 +114,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import PageHeader from '@/components/PageHeader.vue';
+import CopyButton from '@/components/CopyButton.vue';
 
 const currentTab = ref('base');
 const error = ref('');
@@ -156,7 +167,10 @@ async function convertFromHex() {
       baseNumbers.value.octal = '';
       return;
     }
-    baseNumbers.value.decimal = await invoke('hex_to_dec', { hex: baseNumbers.value.hex });
+    const dec = await invoke<string>('hex_to_dec', { hex: baseNumbers.value.hex });
+    baseNumbers.value.decimal = dec;
+    baseNumbers.value.binary = await invoke<string>('dec_to_binary', { num: dec });
+    baseNumbers.value.octal = await invoke<string>('dec_to_octal', { num: dec });
     error.value = '';
   } catch (e: any) {
     error.value = e.toString();
@@ -171,7 +185,10 @@ async function convertFromBinary() {
       baseNumbers.value.octal = '';
       return;
     }
-    baseNumbers.value.decimal = await invoke('binary_to_dec', { binary: baseNumbers.value.binary });
+    const dec = await invoke<string>('binary_to_dec', { binary: baseNumbers.value.binary });
+    baseNumbers.value.decimal = dec;
+    baseNumbers.value.hex = await invoke<string>('dec_to_hex', { num: dec });
+    baseNumbers.value.octal = await invoke<string>('dec_to_octal', { num: dec });
     error.value = '';
   } catch (e: any) {
     error.value = e.toString();
@@ -186,7 +203,10 @@ async function convertFromOctal() {
       baseNumbers.value.binary = '';
       return;
     }
-    baseNumbers.value.decimal = await invoke('octal_to_dec', { octal: baseNumbers.value.octal });
+    const dec = await invoke<string>('octal_to_dec', { octal: baseNumbers.value.octal });
+    baseNumbers.value.decimal = dec;
+    baseNumbers.value.hex = await invoke<string>('dec_to_hex', { num: dec });
+    baseNumbers.value.binary = await invoke<string>('dec_to_binary', { num: dec });
     error.value = '';
   } catch (e: any) {
     error.value = e.toString();
@@ -263,20 +283,23 @@ async function convertDecimalToFraction() {
   display: flex;
   gap: 10px;
   margin-bottom: 20px;
-  border-bottom: 2px solid #e0e0e0;
+  border-bottom: 1px solid var(--shell-divider, var(--border-color));
   padding-bottom: 10px;
+  flex-wrap: wrap;
 }
 
 .tabs button {
   padding: 8px 16px;
-  border: none;
-  background: #f0f0f0;
+  border: 1px solid var(--border-color);
+  background: var(--surface-elevated, var(--bg-primary));
+  color: var(--text-secondary);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .tabs button.active {
-  background: #1890ff;
+  background: var(--primary);
+  border-color: var(--primary);
   color: white;
 }
 
@@ -298,51 +321,66 @@ async function convertDecimalToFraction() {
   display: block;
   margin-bottom: 5px;
   font-weight: bold;
+  color: var(--text-secondary);
 }
 
 .input-group input {
   width: 100%;
   max-width: 500px;
-  padding: 8px;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 button {
   padding: 8px 16px;
-  background: #1890ff;
+  background: var(--primary);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
 button:hover {
-  background: #40a9ff;
+  background: var(--secondary);
 }
 
 .result {
   margin-top: 20px;
   padding: 15px;
-  background: #f5f5f5;
-  border-radius: 4px;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
 }
 
 code {
   display: block;
   padding: 10px;
-  background: white;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 6px;
   font-size: 14px;
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.result-row code {
+  flex: 1;
 }
 
 .error {
   margin-top: 20px;
   padding: 10px;
-  background: #fff2f0;
-  border: 1px solid #ffccc7;
-  color: #ff4d4f;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 35%, transparent);
+  color: var(--danger, #dc2626);
+  border-radius: 6px;
 }
 </style>

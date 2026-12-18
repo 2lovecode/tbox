@@ -1,6 +1,6 @@
 <template>
   <div class="cron-tools">
-    <h2>Cron 表达式工具</h2>
+    <PageHeader title="Cron 表达式工具" description="可视化构建 Cron 表达式、校验语法、自然语言解释与常用示例" :show-back="true" />
 
     <div class="tabs">
       <button
@@ -168,6 +168,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import PageHeader from '@/components/PageHeader.vue';
 import CopyButton from '@/components/CopyButton.vue';
 import { useClipboard } from '@/composables/useClipboard';
 import { useToolShortcuts } from '@/composables/useToolShortcuts';
@@ -349,20 +350,23 @@ async function explainCron() {
   display: flex;
   gap: 10px;
   margin-bottom: 20px;
-  border-bottom: 2px solid #e0e0e0;
+  border-bottom: 1px solid var(--shell-divider, var(--border-color));
   padding-bottom: 10px;
+  flex-wrap: wrap;
 }
 
 .tabs button {
   padding: 8px 16px;
-  border: none;
-  background: #f0f0f0;
+  border: 1px solid var(--border-color);
+  background: var(--surface-elevated, var(--bg-primary));
+  color: var(--text-secondary);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .tabs button.active {
-  background: #1890ff;
+  background: var(--primary);
+  border-color: var(--primary);
   color: white;
 }
 
@@ -379,8 +383,9 @@ async function explainCron() {
 
 .field-group {
   padding: 15px;
-  background: #f5f5f5;
-  border-radius: 4px;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
 }
 
 .field-group label {
@@ -388,21 +393,27 @@ async function explainCron() {
   margin-bottom: 8px;
   font-weight: bold;
   font-size: 14px;
+  color: var(--text-primary);
 }
 
 .field-group select {
   width: 100%;
   padding: 6px;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   margin-bottom: 8px;
 }
 
 .field-group input {
   width: 100%;
-  padding: 6px;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  box-sizing: border-box;
 }
 
 .preset-chips {
@@ -415,21 +426,21 @@ async function explainCron() {
   padding: 4px 10px;
   font-size: 12px;
   font-family: inherit;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
-  background: white;
-  color: #595959;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .preset-chip:hover {
-  border-color: #4361ee;
-  color: #4361ee;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 .preset-chip.active {
-  background: #4361ee;
+  background: var(--primary);
   color: white;
-  border-color: #4361ee;
+  border-color: var(--primary);
 }
 
 .input-group {
@@ -440,27 +451,30 @@ async function explainCron() {
   display: block;
   margin-bottom: 5px;
   font-weight: bold;
+  color: var(--text-secondary);
 }
 
 .input-group input {
   width: 100%;
   max-width: 500px;
-  padding: 8px;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 button {
   padding: 8px 16px;
-  background: #1890ff;
+  background: var(--primary);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
 button:hover {
-  background: #40a9ff;
+  background: var(--secondary);
 }
 
 .copy-btn {
@@ -478,16 +492,18 @@ button:hover {
 .result {
   margin-top: 20px;
   padding: 15px;
-  background: #f5f5f5;
-  border-radius: 4px;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
 }
 
 code {
   display: block;
   padding: 10px;
-  background: white;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 6px;
   font-size: 14px;
   font-family: 'Courier New', monospace;
 }
@@ -495,30 +511,31 @@ code {
 .natural-language {
   margin-top: 15px;
   padding: 15px;
-  background: #e6f7ff;
-  border: 1px solid #91d5ff;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  color: var(--text-primary);
+  border-radius: 6px;
   font-size: 14px;
 }
 
 .loading {
-  color: #999;
+  color: var(--text-secondary);
 }
 
 .success {
   padding: 10px;
-  background: #f6ffed;
-  border: 1px solid #b7eb8f;
-  color: #52c41a;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--success, #16a34a) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--success, #16a34a) 35%, transparent);
+  color: var(--success, #16a34a);
+  border-radius: 6px;
 }
 
 .fail {
   padding: 10px;
-  background: #fff2f0;
-  border: 1px solid #ffccc7;
-  color: #ff4d4f;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 35%, transparent);
+  color: var(--danger, #dc2626);
+  border-radius: 6px;
 }
 
 .examples {
@@ -529,8 +546,9 @@ code {
 
 .example-item {
   padding: 12px;
-  background: #f5f5f5;
-  border-radius: 4px;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
 }
 
 .example-expression {
@@ -540,16 +558,16 @@ code {
 }
 
 .example-description {
-  color: #666;
+  color: var(--text-secondary);
   font-size: 13px;
 }
 
 .error {
   margin-top: 20px;
   padding: 10px;
-  background: #fff2f0;
-  border: 1px solid #ffccc7;
-  color: #ff4d4f;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 35%, transparent);
+  color: var(--danger, #dc2626);
+  border-radius: 6px;
 }
 </style>

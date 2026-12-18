@@ -1,169 +1,189 @@
 <script lang="ts" setup>
 import { ref, onUnmounted } from 'vue'
-import PageHeader from '@/components/PageHeader.vue';
+import { invoke } from '@tauri-apps/api/core'
+import PageHeader from '@/components/PageHeader.vue'
+import { useToast } from '@/composables/useToast'
 
-// 声明组件名,供 App.vue 的 <KeepAlive :exclude> 精确排除。
-// 本工具靠 onUnmounted 清理测速定时器,keep-alive 下切走不会卸载,
-// 会让定时器后台空转,因此不参与缓存。
-defineOptions({ name: 'NetworkSpeedTest' })
-
-const isTesting = ref(false)
-const downloadSpeed = ref(0)
-const uploadSpeed = ref(0)
-const ping = ref(0)
-const jitter = ref(0)
-const testProgress = ref(0)
-const testPhase = ref<'idle' | 'ping' | 'download' | 'upload' | 'complete'>('idle')
-const testHistory = ref<Array<{
+interface SpeedHistoryRecord {
   date: string
   download: number
   upload: number
   ping: number
-}>>([])
+  jitter: number
+  endpoint: string
+}
 
-let testInterval: number | null = null
+const HISTORY_KEY = 'tbox.speedtest.history'
 
-const formatSpeed = (bytesPerSecond: number): string => {
-  if (bytesPerSecond < 1024) {
-    return bytesPerSecond.toFixed(2) + ' B/s'
-  } else if (bytesPerSecond < 1024 * 1024) {
-    return (bytesPerSecond / 1024).toFixed(2) + ' KB/s'
-  } else {
-    return (bytesPerSecond / (1024 * 1024)).toFixed(2) + ' MB/s'
+function loadHistory(): SpeedHistoryRecord[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
   }
 }
 
-const startSpeedTest = async () => {
+const toast = useToast()
+const isTesting = ref(false)
+const testProgress = ref(0)
+const currentPhase = ref<'idle' | 'ping' | 'download' | 'upload'>('idle')
+const downloadSpeed = ref(0)
+const uploadSpeed = ref(0)
+const ping = ref(0)
+const jitter = ref(0)
+const downloadBytesPreset = ref(10_000_000)
+const customBaseUrl = ref('')
+const testHistory = ref<SpeedHistoryRecord[]>(loadHistory())
+
+let cancelled = false
+
+function saveHistory() {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(testHistory.value))
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+function clearHistory() {
+  testHistory.value = []
+  saveHistory()
+}
+
+function getPhaseText(): string {
+  switch (currentPhase.value) {
+    case 'ping':
+      return '正在采样真实延迟与抖动...'
+    case 'download':
+      return '正在进行流式下载测速...'
+    case 'upload':
+      return '正在进行上传带宽测速...'
+    default:
+      return ''
+  }
+}
+
+function formatSpeed(mbps: number): string {
+  if (!Number.isFinite(mbps) || mbps <= 0) return '0.00 Mbps'
+  if (mbps >= 1000) return `${(mbps / 1000).toFixed(2)} Gbps`
+  return `${mbps.toFixed(2)} Mbps`
+}
+
+async function startSpeedTest() {
+  if (isTesting.value) return
+  cancelled = false
   isTesting.value = true
-  testProgress.value = 0
+  testProgress.value = 5
   downloadSpeed.value = 0
   uploadSpeed.value = 0
   ping.value = 0
   jitter.value = 0
-  
-  // 测试 Ping
-  testPhase.value = 'ping'
-  await simulatePingTest()
-  
-  // 测试下载速度
-  testPhase.value = 'download'
-  await simulateDownloadTest()
-  
-  // 测试上传速度
-  testPhase.value = 'upload'
-  await simulateUploadTest()
-  
-  // 完成
-  testPhase.value = 'complete'
-  isTesting.value = false
-  
-  // 保存测试结果
-  testHistory.value.unshift({
-    date: new Date().toLocaleString(),
-    download: downloadSpeed.value,
-    upload: uploadSpeed.value,
-    ping: ping.value
-  })
-  
-  // 只保留最近10条记录
-  if (testHistory.value.length > 10) {
-    testHistory.value = testHistory.value.slice(0, 10)
-  }
-}
 
-const simulatePingTest = (): Promise<void> => {
-  return new Promise((resolve) => {
-    let progress = 0
-    const interval = setInterval(() => {
-      progress += 20
-      testProgress.value = progress / 3
-      
-      // 模拟 ping 值（20-100ms）
-      ping.value = 20 + Math.random() * 80
-      jitter.value = Math.random() * 10
-      
-      if (progress >= 100) {
-        clearInterval(interval)
-        resolve()
-      }
-    }, 200)
-  })
-}
+  const customUrl = customBaseUrl.value.trim() || null
 
-const simulateDownloadTest = (): Promise<void> => {
-  return new Promise((resolve) => {
-    let progress = 0
-    const baseSpeed = 5 * 1024 * 1024 // 5 MB/s 基础速度
-    const interval = setInterval(() => {
-      progress += 2
-      testProgress.value = 33 + (progress / 3)
-      
-      // 模拟下载速度波动
-      downloadSpeed.value = baseSpeed + (Math.random() - 0.5) * baseSpeed * 0.5
-      
-      if (progress >= 100) {
-        clearInterval(interval)
-        resolve()
-      }
-    }, 50)
-  })
-}
+  try {
+    currentPhase.value = 'ping'
+    testProgress.value = 15
+    const pingRes = await invoke<{
+      ping_ms: number
+      jitter_ms: number
+      endpoint: string
+    }>('speedtest_ping', { url: customUrl, samples: 5 })
+    if (cancelled) return
 
-const simulateUploadTest = (): Promise<void> => {
-  return new Promise((resolve) => {
-    let progress = 0
-    const baseSpeed = 2 * 1024 * 1024 // 2 MB/s 基础速度
-    const interval = setInterval(() => {
-      progress += 2
-      testProgress.value = 66 + (progress / 3)
-      
-      // 模拟上传速度波动
-      uploadSpeed.value = baseSpeed + (Math.random() - 0.5) * baseSpeed * 0.5
-      
-      if (progress >= 100) {
-        clearInterval(interval)
-        resolve()
-      }
-    }, 50)
-  })
-}
+    ping.value = pingRes.ping_ms
+    jitter.value = pingRes.jitter_ms
+    testProgress.value = 35
 
-const getPhaseText = (): string => {
-  switch (testPhase.value) {
-    case 'ping':
-      return '测试延迟...'
-    case 'download':
-      return '测试下载速度...'
-    case 'upload':
-      return '测试上传速度...'
-    case 'complete':
-      return '测试完成'
-    default:
-      return '准备测试...'
+    currentPhase.value = 'download'
+    const dlRes = await invoke<{ mbps: number; bytes: number; endpoint: string }>(
+      'speedtest_download',
+      { url: customUrl, bytes: downloadBytesPreset.value },
+    )
+    if (cancelled) return
+
+    downloadSpeed.value = dlRes.mbps
+    testProgress.value = 70
+
+    currentPhase.value = 'upload'
+    const ulRes = await invoke<{ mbps: number; bytes: number; endpoint: string }>(
+      'speedtest_upload',
+      { url: customUrl, bytes: 2_000_000 },
+    )
+    if (cancelled) return
+
+    uploadSpeed.value = ulRes.mbps
+    testProgress.value = 100
+
+    testHistory.value.unshift({
+      date: new Date().toLocaleString(),
+      download: downloadSpeed.value,
+      upload: uploadSpeed.value,
+      ping: ping.value,
+      jitter: jitter.value,
+      endpoint: customUrl ?? 'Cloudflare Speed',
+    })
+    if (testHistory.value.length > 15) {
+      testHistory.value.pop()
+    }
+    saveHistory()
+    toast.success('网络测速完成')
+  } catch (e) {
+    if (!cancelled) {
+      toast.error(`测速失败：${e instanceof Error ? e.message : String(e)}`)
+    }
+  } finally {
+    isTesting.value = false
+    currentPhase.value = 'idle'
   }
 }
 
 onUnmounted(() => {
-  if (testInterval) {
-    clearInterval(testInterval)
-  }
+  cancelled = true
 })
 </script>
 
 <template>
   <div class="network-speed-test">
-    <PageHeader title="网络测速" :show-back="true" />
-    
+    <PageHeader
+      title="网络测速"
+      description="通过真实 HTTP 延迟采样、流式下载与上传测量当前网络带宽"
+      :show-back="true"
+    />
+
+    <div class="config-bar">
+      <div class="config-field">
+        <label>下载测速体量</label>
+        <select v-model.number="downloadBytesPreset" :disabled="isTesting">
+          <option :value="5_000_000">5 MB（快速）</option>
+          <option :value="10_000_000">10 MB（标准）</option>
+          <option :value="25_000_000">25 MB（高精度）</option>
+        </select>
+      </div>
+      <div class="config-field grow">
+        <label>自定义测速端点（可选，留空默认 Cloudflare）</label>
+        <input
+          v-model="customBaseUrl"
+          type="text"
+          :disabled="isTesting"
+          placeholder="https://speed.cloudflare.com/__down?bytes=10000000"
+        />
+      </div>
+    </div>
+
     <div class="test-section">
-      <button 
-        @click="startSpeedTest" 
+      <button
+        type="button"
+        @click="startSpeedTest"
         :disabled="isTesting"
         class="test-btn"
       >
-        <i class="fas fa-play"></i>
-        {{ isTesting ? '测试中...' : '开始测速' }}
+        <i class="fas" :class="isTesting ? 'fa-spinner fa-spin' : 'fa-play'"></i>
+        {{ isTesting ? '测速中...' : '开始测速' }}
       </button>
-      
+
       <div v-if="isTesting" class="progress-info">
         <div class="progress-bar">
           <div class="progress-fill" :style="{ width: testProgress + '%' }"></div>
@@ -171,7 +191,7 @@ onUnmounted(() => {
         <p class="progress-text">{{ getPhaseText() }} ({{ Math.round(testProgress) }}%)</p>
       </div>
     </div>
-    
+
     <div class="results-grid">
       <div class="result-card">
         <div class="result-icon download">
@@ -182,7 +202,7 @@ onUnmounted(() => {
           <p class="result-value">{{ formatSpeed(downloadSpeed) }}</p>
         </div>
       </div>
-      
+
       <div class="result-card">
         <div class="result-icon upload">
           <i class="fas fa-upload"></i>
@@ -192,7 +212,7 @@ onUnmounted(() => {
           <p class="result-value">{{ formatSpeed(uploadSpeed) }}</p>
         </div>
       </div>
-      
+
       <div class="result-card">
         <div class="result-icon ping">
           <i class="fas fa-signal"></i>
@@ -202,7 +222,7 @@ onUnmounted(() => {
           <p class="result-value">{{ ping.toFixed(0) }} ms</p>
         </div>
       </div>
-      
+
       <div class="result-card">
         <div class="result-icon jitter">
           <i class="fas fa-wave-square"></i>
@@ -213,16 +233,22 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
-    
+
     <div v-if="testHistory.length > 0" class="history-section">
-      <h2>测试历史</h2>
+      <div class="history-head">
+        <h2>测试历史</h2>
+        <button type="button" class="clear-btn" @click="clearHistory">清空历史</button>
+      </div>
       <div class="history-list">
-        <div 
-          v-for="(record, index) in testHistory" 
+        <div
+          v-for="(record, index) in testHistory"
           :key="index"
           class="history-item"
         >
-          <div class="history-date">{{ record.date }}</div>
+          <div class="history-meta">
+            <span class="history-date">{{ record.date }}</span>
+            <span class="history-endpoint">{{ record.endpoint }}</span>
+          </div>
           <div class="history-stats">
             <span class="stat">
               <i class="fas fa-download"></i>
@@ -240,25 +266,11 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
-    
-    <div class="info-box">
-      <i class="fas fa-info-circle"></i>
-      <div>
-        <strong>使用说明：</strong>
-        <ul>
-          <li>点击"开始测速"按钮开始网络速度测试</li>
-          <li>测试包括延迟（Ping）、下载速度、上传速度和抖动（Jitter）</li>
-          <li>测试结果会自动保存到历史记录中</li>
-        </ul>
-        <p><strong>注意：</strong>这是一个演示版本。实际网络测速功能需要连接到真实的测速服务器。在 Tauri 应用中，可以通过 Rust 后端调用网络 API 来实现真实的测速功能。</p>
-      </div>
-    </div>
   </div>
 </template>
 
 <style scoped>
 .network-speed-test {
-  /* 壳层 body/main-wrapper 为 overflow:hidden，本页自行承担纵向滚动 */
   height: 100%;
   overflow-y: auto;
   width: min(1400px, 100%);
@@ -267,22 +279,61 @@ onUnmounted(() => {
   box-sizing: border-box;
 }
 
-.test-section {
-  background: white;
+.config-bar {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
-  padding: 30px;
+}
+
+.config-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.config-field.grow {
+  flex: 1;
+  min-width: 240px;
+}
+
+.config-field label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.config-field select,
+.config-field input {
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.test-section {
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
+  border-radius: 12px;
+  padding: 26px;
   box-shadow: var(--shadow);
   text-align: center;
-  margin-bottom: 30px;
+  margin-bottom: 20px;
 }
 
 .test-btn {
-  padding: 15px 40px;
+  padding: 14px 36px;
   background: var(--primary);
   color: white;
   border: none;
-  border-radius: 8px;
-  font-size: 20px;
+  border-radius: 999px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   display: inline-flex;
@@ -293,27 +344,25 @@ onUnmounted(() => {
 
 .test-btn:hover:not(:disabled) {
   background: var(--secondary);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(67, 97, 238, 0.3);
+  transform: translateY(-1px);
 }
 
 .test-btn:disabled {
-  background: #ccc;
+  opacity: 0.6;
   cursor: not-allowed;
-  transform: none;
 }
 
 .progress-info {
-  margin-top: 20px;
+  margin-top: 18px;
 }
 
 .progress-bar {
   width: 100%;
-  height: 10px;
-  background: #f0f0f0;
-  border-radius: 5px;
+  height: 8px;
+  background: var(--bg-tertiary, var(--bg-secondary));
+  border-radius: 4px;
   overflow: hidden;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .progress-fill {
@@ -323,166 +372,135 @@ onUnmounted(() => {
 }
 
 .progress-text {
-  color: var(--gray);
-  font-size: 14px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin: 0;
 }
 
 .results-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 20px;
-  margin-bottom: 30px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
 }
 
 .result-card {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
-  padding: 25px;
+  padding: 20px;
   box-shadow: var(--shadow);
   display: flex;
   align-items: center;
-  gap: 20px;
-  transition: var(--transition);
-}
-
-.result-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+  gap: 16px;
 }
 
 .result-icon {
-  width: 60px;
-  height: 60px;
+  width: 52px;
+  height: 52px;
   border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 28px;
+  font-size: 22px;
   color: white;
+  flex-shrink: 0;
 }
 
-.result-icon.download {
-  background: linear-gradient(135deg, #4361ee, #4895ef);
-}
-
-.result-icon.upload {
-  background: linear-gradient(135deg, #f72585, #b5179e);
-}
-
-.result-icon.ping {
-  background: linear-gradient(135deg, #4cc9f0, #4895ef);
-}
-
-.result-icon.jitter {
-  background: linear-gradient(135deg, #ff9e00, #ff5400);
-}
-
-.result-content {
-  flex: 1;
-}
+.result-icon.download { background: linear-gradient(135deg, #4361ee, #4895ef); }
+.result-icon.upload { background: linear-gradient(135deg, #2ec4b6, #06ffa5); }
+.result-icon.ping { background: linear-gradient(135deg, #f72585, #b5179e); }
+.result-icon.jitter { background: linear-gradient(135deg, #ff9e00, #ff5400); }
 
 .result-content h3 {
-  font-size: 14px;
-  color: var(--gray);
-  margin-bottom: 8px;
-  font-weight: 500;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin: 0 0 4px 0;
 }
 
 .result-value {
-  font-size: 24px;
+  font-size: 22px;
   font-weight: 700;
-  color: var(--dark);
+  color: var(--text-primary);
   margin: 0;
 }
 
 .history-section {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
-  padding: 25px;
+  padding: 20px;
   box-shadow: var(--shadow);
-  margin-bottom: 30px;
 }
 
-.history-section h2 {
-  font-size: 20px;
-  color: var(--dark);
-  margin-bottom: 20px;
+.history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.history-head h2 {
+  font-size: 16px;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.clear-btn {
+  padding: 6px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
 }
 
 .history-list {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 8px;
 }
 
 .history-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 15px;
-  background: #f5f5f5;
-  border-radius: 8px;
+  gap: 12px;
   flex-wrap: wrap;
-  gap: 15px;
+  padding: 10px 14px;
+  background: var(--bg-secondary);
+  border-radius: 8px;
+}
+
+.history-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .history-date {
-  font-weight: 500;
-  color: var(--dark);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.history-endpoint {
+  font-size: 11px;
+  color: var(--text-secondary);
 }
 
 .history-stats {
   display: flex;
-  gap: 20px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
 .stat {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: var(--gray);
-  font-size: 14px;
-}
-
-.stat i {
+  gap: 6px;
+  font-size: 13px;
   color: var(--primary);
-}
-
-.info-box {
-  background: #e3f2fd;
-  border-left: 4px solid var(--primary);
-  padding: 15px 20px;
-  border-radius: 8px;
-}
-
-.info-box i {
-  color: var(--primary);
-  font-size: 20px;
-  margin-right: 15px;
-  float: left;
-}
-
-.info-box strong {
-  display: block;
-  margin-bottom: 10px;
-  color: var(--dark);
-}
-
-.info-box ul {
-  margin: 10px 0;
-  padding-left: 20px;
-  color: var(--dark);
-}
-
-.info-box li {
-  margin-bottom: 5px;
-  line-height: 1.6;
-}
-
-.info-box p {
-  margin: 10px 0 0 0;
-  color: var(--dark);
-  line-height: 1.6;
+  font-weight: 500;
 }
 </style>

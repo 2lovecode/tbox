@@ -1,6 +1,8 @@
 use serde::Serialize;
 use std::path::PathBuf;
 use std::fs;
+use tauri::AppHandle;
+use tauri_plugin_opener::OpenerExt;
 
 #[derive(Serialize)]
 pub struct FileInfo {
@@ -77,4 +79,15 @@ pub async fn get_file_size(file_path: String) -> Result<u64, String> {
 #[tauri::command]
 pub async fn file_exists(file_path: String) -> Result<bool, String> {
     Ok(PathBuf::from(&file_path).exists())
+}
+
+#[tauri::command]
+pub async fn reveal_in_folder(app: AppHandle, path: String) -> Result<(), String> {
+    let target = PathBuf::from(path.trim());
+    if !target.exists() {
+        return Err(format!("路径不存在: {}", target.display()));
+    }
+    app.opener()
+        .reveal_item_in_dir(target)
+        .map_err(|e| format!("打开所在目录失败: {e}"))
 }

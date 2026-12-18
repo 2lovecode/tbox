@@ -1,9 +1,10 @@
 <template>
   <div class="tool-container">
-    <div class="tool-header">
-      <h1>JSON转Query参数</h1>
-      <p>将POST的JSON对象转换为GET请求的URL查询参数</p>
-    </div>
+    <PageHeader
+      title="JSON 转 Query 参数"
+      description="将 POST 的 JSON 对象转换为 GET 请求的 URL 查询参数"
+      :show-back="true"
+    />
 
     <div class="tool-content">
       <div class="input-section">
@@ -16,10 +17,13 @@
       </div>
 
       <div class="actions">
-        <button @click="convert" class="btn-primary">
+        <button type="button" @click="convert" class="btn-primary">
           <i class="fas fa-link"></i> 转换
         </button>
-        <button @click="clearAll" class="btn-secondary">
+        <button type="button" @click="loadExample" class="btn-secondary">
+          <i class="fas fa-code"></i> 示例
+        </button>
+        <button type="button" @click="clearAll" class="btn-secondary">
           <i class="fas fa-times"></i> 清空
         </button>
       </div>
@@ -79,9 +83,11 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import PageHeader from '@/components/PageHeader.vue';
 import CopyButton from '@/components/CopyButton.vue';
 import { useClipboard } from '@/composables/useClipboard';
 import { useToolShortcuts } from '@/composables/useToolShortcuts';
+import { useToast } from '@/composables/useToast';
 
 interface QueryResult {
   query_string: string;
@@ -89,7 +95,7 @@ interface QueryResult {
 }
 
 const jsonInput = ref('');
-
+const toast = useToast();
 const { copy } = useClipboard();
 
 useToolShortcuts(
@@ -125,6 +131,7 @@ const convert = async () => {
     });
     result.value = res;
     error.value = '';
+    toast.success('转换成功');
   } catch (e) {
     error.value = '转换失败: ' + (e as Error).message;
     result.value = null;
@@ -135,6 +142,11 @@ const clearAll = () => {
   jsonInput.value = '';
   result.value = null;
   error.value = '';
+};
+
+const loadExample = () => {
+  jsonInput.value = JSON.stringify({ name: '张三', age: 30, tags: ['dev', 'rust'] }, null, 2);
+  void convert();
 };
 
 // 复制按钮已切到 CopyButton + useClipboard；copyText 不再需要。
@@ -303,8 +315,8 @@ const clearAll = () => {
 }
 
 .error-message {
-  background: #f8d7da;
-  color: #721c24;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  color: var(--danger, #dc2626);
   padding: 15px;
   border-radius: var(--border-radius);
   display: flex;

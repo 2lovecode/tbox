@@ -4,7 +4,7 @@
 //! `main.rs` simply calls [`run`]. This keeps the entry point tiny and lets
 //! the same setup be reused by the mobile entry point and integration tests.
 
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
 use tauri_plugin_global_shortcut::ShortcutState;
 
 pub mod agent;
@@ -45,6 +45,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -59,6 +60,8 @@ pub fn run() {
         .manage(std::sync::Arc::new(crate::agent::run_registry::RunRegistry::default()))
         .manage(commands::model_catalog::DownloadCancels::default())
         .manage(commands::ollama_pull::PullCancels::default())
+        .manage(commands::video::VideoRuntimeState::default())
+        .manage(commands::video_player::VideoPlayerState::default())
         .setup(|app| {
             use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut};
 
@@ -119,6 +122,7 @@ pub fn run() {
             commands::file_ops::list_directory,
             commands::file_ops::get_file_size,
             commands::file_ops::file_exists,
+            commands::file_ops::reveal_in_folder,
 
             // 屏幕标尺
             commands::screen::get_window_info,
@@ -129,10 +133,35 @@ pub fn run() {
             commands::image::compress_image,
             commands::image::get_image_info,
 
+            // 视频格式转换
+            commands::video::get_ffmpeg_status,
+            commands::video::save_ffmpeg_prefs,
+            commands::video::remove_managed_ffmpeg,
+            commands::video::download_managed_ffmpeg,
+            commands::video::cancel_ffmpeg_download,
+            commands::video::probe_video_file,
+            commands::video::convert_video,
+            commands::video::cancel_video_conversion,
+            commands::video::pick_video_files,
+            commands::video::pick_output_directory,
+            commands::video::pick_ffmpeg_binary,
+            commands::video::reveal_video_file,
+            commands::video::open_video_file,
+
+            // 视频播放器
+            commands::video_player::prepare_video_playback,
+            commands::video_player::release_video_playback,
+            commands::video_player::pick_playable_media_files,
+
             // PDF处理
+            commands::pdf::get_pdf_info,
             commands::pdf::merge_pdfs,
             commands::pdf::split_pdf,
             commands::pdf::compress_pdf,
+            commands::pdf::add_pdf_watermark,
+            commands::pdf::pick_pdf_files,
+            commands::pdf::pick_pdf_save_path,
+            commands::pdf::pick_pdf_output_dir,
 
             // 代码格式化
             commands::code::format_code,
@@ -235,6 +264,7 @@ pub fn run() {
             commands::crypto::hmac_sha256_sign,
             commands::crypto::hmac_sha512_sign,
             commands::crypto::parse_jwt,
+            commands::crypto::verify_jwt,
             commands::crypto::generate_jwt,
             commands::crypto::sha256_hash,
             commands::crypto::sha512_hash,
@@ -259,6 +289,9 @@ pub fn run() {
             commands::network::get_public_ip,
             commands::network::ping_test,
             commands::network::get_ssl_cert,
+            commands::network::speedtest_ping,
+            commands::network::speedtest_download,
+            commands::network::speedtest_upload,
 
             // XML
             commands::xml_utils::format_xml,
@@ -293,6 +326,7 @@ pub fn run() {
             commands::sql_utils::unescape_sql,
 
             // 数据库工具
+            commands::db_tools::pick_sqlite_file,
             commands::db_tools::test_mysql_connection,
             commands::db_tools::test_postgres_connection,
             commands::db_tools::test_sqlite_connection,
@@ -301,6 +335,8 @@ pub fn run() {
             commands::db_tools::execute_sqlite_query,
 
             // 图片工具集
+            commands::image_utils::pick_image_file,
+            commands::image_utils::pick_image_save_path,
             commands::image_utils::convert_image_format,
             commands::image_utils::resize_image,
             commands::image_utils::crop_image,
@@ -415,8 +451,10 @@ pub fn run() {
         // thread and join it here, before Tauri returns and the static
         // destructors run. `RunEvent::Exit` fires once the event loop
         // unwinds — including Cmd+Q and Quit-from-Dock on macOS.
-        .run(|_app, event| {
+        .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                app.state::<commands::video::VideoRuntimeState>().cancel_all();
+                app.state::<commands::video_player::VideoPlayerState>().shutdown();
                 agent::embedded_engine::engine().shutdown_blocking();
             }
         });

@@ -4,6 +4,8 @@ pub mod llm;
 pub mod llm_presets;
 pub mod ollama_pull;
 pub mod image;
+pub mod video;
+pub mod video_player;
 pub mod pdf;
 pub mod code;
 pub mod file_ops;

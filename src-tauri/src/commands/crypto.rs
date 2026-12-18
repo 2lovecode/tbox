@@ -1,7 +1,7 @@
 use rsa::RsaPrivateKey;
 use sha2::{Sha256, Digest};
 use base64::{Engine as _, engine::general_purpose};
-use jsonwebtoken::{encode, Header, EncodingKey};
+use jsonwebtoken::{decode, encode, Algorithm, DecodingKey, EncodingKey, Header, Validation};
 use rand::rngs::OsRng;
 
 /// AES-256-CBC加密
@@ -114,12 +114,47 @@ pub fn generate_jwt(payload: String, secret: String) -> Result<String, String> {
     Ok(token)
 }
 
-/// Base64 URL安全解码
-fn decode_base64_url(input: &str) -> Result<String, String> {
-    let input = input.replace('-', "+").replace('_', "/");
-    let input = input.as_bytes();
+/// JWT 签名验证
+#[tauri::command]
+pub fn verify_jwt(token: String, secret: String) -> Result<serde_json::Value, String> {
+    let header = jsonwebtoken::decode_header(token.trim())
+        .map_err(|e| format!("无效的 JWT Header: {}", e))?;
+    let alg = header.alg;
+    let alg_name = format!("{:?}", alg);
 
-    let decoded = general_purpose::STANDARD.decode(input)
+    if !matches!(alg, Algorithm::HS256 | Algorithm::HS384 | Algorithm::HS512) {
+        return Ok(serde_json::json!({
+            "valid": false,
+            "algorithm": alg_name,
+            "message": format!("暂仅支持对称密钥算法 (HS256/HS384/HS512) 验签，当前为 {:?}", alg)
+        }));
+    }
+
+    let mut validation = Validation::new(alg);
+    validation.validate_exp = false;
+    validation.validate_nbf = false;
+    validation.required_spec_claims.clear();
+
+    let key = DecodingKey::from_secret(secret.as_bytes());
+    match decode::<serde_json::Value>(token.trim(), &key, &validation) {
+        Ok(_) => Ok(serde_json::json!({
+            "valid": true,
+            "algorithm": alg_name,
+            "message": "签名验证通过"
+        })),
+        Err(e) => Ok(serde_json::json!({
+            "valid": false,
+            "algorithm": alg_name,
+            "message": format!("签名验证失败: {}", e)
+        })),
+    }
+}
+
+/// Base64 URL安全解码（兼容无 padding JWT）
+fn decode_base64_url(input: &str) -> Result<String, String> {
+    let trimmed = input.trim().trim_end_matches('=');
+    let decoded = general_purpose::URL_SAFE_NO_PAD
+        .decode(trimmed.as_bytes())
         .map_err(|e| format!("Base64解码失败: {}", e))?;
 
     String::from_utf8(decoded).map_err(|e| format!("UTF-8转换失败: {}", e))
@@ -154,12 +189,31 @@ pub fn md5_hash(input: String) -> String {
     hex::encode(result)
 }
 
-/// SHA1哈希（简化实现，返回SHA256）
+/// SHA1哈希
 #[tauri::command]
 pub fn sha1_hash(input: String) -> String {
-    // 注意：SHA1已不安全，这里返回SHA256作为替代
-    let mut hasher = Sha256::new();
+    use sha1::{Digest as _, Sha1};
+    let mut hasher = Sha1::new();
     hasher.update(input.as_bytes());
-    let result = hasher.finalize();
-    hex::encode(result)
+    hex::encode(hasher.finalize())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_real_sha1_and_jwt_verify() {
+        assert_eq!(
+            sha1_hash("abc".to_string()),
+            "a9993e364706816aba3e25717850c26c9cd0d89d"
+        );
+        let token = generate_jwt(r#"{"sub":"123"}"#.to_string(), "my-secret".to_string()).unwrap();
+        let parsed = parse_jwt(token.clone()).unwrap();
+        assert_eq!(parsed["payload"]["sub"], "123");
+        let ok = verify_jwt(token.clone(), "my-secret".to_string()).unwrap();
+        assert_eq!(ok["valid"], true);
+        let bad = verify_jwt(token, "wrong".to_string()).unwrap();
+        assert_eq!(bad["valid"], false);
+    }
 }

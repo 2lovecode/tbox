@@ -304,15 +304,17 @@ loadEntries()
   left: 15px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--gray);
+  color: var(--text-secondary);
 }
 
 .search-bar input {
   width: 100%;
   padding: 12px 15px 12px 45px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   font-size: 16px;
+  background: var(--surface-elevated, var(--bg-primary));
+  color: var(--text-primary);
 }
 
 .form-modal {
@@ -321,7 +323,7 @@ loadEntries()
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -329,7 +331,8 @@ loadEntries()
 }
 
 .form-content {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   padding: 30px;
   border-radius: 12px;
   width: 90%;
@@ -340,7 +343,7 @@ loadEntries()
 
 .form-content h2 {
   margin-bottom: 20px;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .form-group {
@@ -351,16 +354,18 @@ loadEntries()
   display: block;
   margin-bottom: 8px;
   font-weight: 500;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .form-group input,
 .form-group textarea {
   width: 100%;
   padding: 10px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
   font-size: 14px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
 .form-group textarea {
@@ -380,8 +385,9 @@ loadEntries()
 .toggle-password,
 .generate-btn {
   padding: 10px 15px;
-  border: 1px solid #ddd;
-  background: white;
+  border: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   border-radius: 6px;
   cursor: pointer;
   transition: var(--transition);
@@ -389,7 +395,8 @@ loadEntries()
 
 .toggle-password:hover,
 .generate-btn:hover {
-  background: #f5f5f5;
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .form-actions {
@@ -419,12 +426,13 @@ loadEntries()
 }
 
 .cancel-btn {
-  background: #f5f5f5;
-  color: var(--dark);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
 }
 
 .cancel-btn:hover {
-  background: #e0e0e0;
+  border-color: var(--primary);
 }
 
 .entries-list {
@@ -435,7 +443,7 @@ loadEntries()
 .empty-state {
   text-align: center;
   padding: 60px 20px;
-  color: var(--gray);
+  color: var(--text-secondary);
 }
 
 .empty-state i {
@@ -445,7 +453,8 @@ loadEntries()
 }
 
 .entry-card {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
   border-radius: 12px;
   padding: 20px;
   box-shadow: var(--shadow);
@@ -453,7 +462,7 @@ loadEntries()
 }
 
 .entry-card:hover {
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.14);
 }
 
 .entry-header {
@@ -462,12 +471,12 @@ loadEntries()
   align-items: center;
   margin-bottom: 15px;
   padding-bottom: 15px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--shell-divider, var(--border-color));
 }
 
 .entry-header h3 {
   font-size: 20px;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .entry-actions {
@@ -478,7 +487,7 @@ loadEntries()
 .icon-btn {
   background: none;
   border: none;
-  color: var(--gray);
+  color: var(--text-secondary);
   cursor: pointer;
   padding: 8px;
   border-radius: 6px;
@@ -486,7 +495,7 @@ loadEntries()
 }
 
 .icon-btn:hover {
-  background: #f5f5f5;
+  background: var(--bg-secondary);
   color: var(--primary);
 }
 
@@ -505,11 +514,12 @@ loadEntries()
 .entry-field label {
   font-weight: 500;
   min-width: 80px;
-  color: var(--gray);
+  color: var(--text-secondary);
 }
 
 .entry-field span {
   flex: 1;
+  color: var(--text-primary);
   word-break: break-all;
 }
 

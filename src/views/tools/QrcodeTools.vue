@@ -1,6 +1,6 @@
 <template>
   <div class="qrcode-tools">
-    <h2>二维码/条形码工具</h2>
+    <PageHeader title="二维码/条形码工具" description="生成与解析二维码、生成 CODE128/EAN13/EAN8/UPC/CODE39 条形码" :show-back="true" />
 
     <div class="tabs">
       <button
@@ -32,8 +32,8 @@
         <div class="qrcode-image">
           <img :src="qrResult" alt="QR Code" />
         </div>
-        <div class="download-hint">
-          右键点击图片可保存
+        <div class="result-actions">
+          <button type="button" class="download-btn" @click="downloadImage(qrResult, 'qrcode')">下载图片</button>
         </div>
       </div>
     </div>
@@ -54,7 +54,10 @@
       </button>
       <div v-if="parseResult" class="result">
         <h4>解析结果:</h4>
-        <code>{{ parseResult }}</code>
+        <div class="result-row">
+          <code>{{ parseResult }}</code>
+          <CopyButton :text="parseResult" label="复制" variant="action" />
+        </div>
       </div>
     </div>
 
@@ -83,8 +86,8 @@
         <div class="qrcode-image">
           <img :src="barcodeResult" alt="Barcode" />
         </div>
-        <div class="download-hint">
-          右键点击图片可保存
+        <div class="result-actions">
+          <button type="button" class="download-btn" @click="downloadImage(barcodeResult, 'barcode')">下载图片</button>
         </div>
       </div>
     </div>
@@ -98,6 +101,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import PageHeader from '@/components/PageHeader.vue';
+import CopyButton from '@/components/CopyButton.vue';
 
 const currentTab = ref('generate');
 const loading = ref(false);
@@ -179,6 +184,17 @@ async function generateBarcode() {
     loading.value = false;
   }
 }
+
+function downloadImage(dataUrl: string, name: string) {
+  if (!dataUrl) return;
+  const ext = dataUrl.startsWith('data:image/svg') ? 'svg' : 'png';
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = `${name}.${ext}`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
 </script>
 
 <style scoped>
@@ -196,20 +212,23 @@ async function generateBarcode() {
   display: flex;
   gap: 10px;
   margin-bottom: 20px;
-  border-bottom: 2px solid #e0e0e0;
+  border-bottom: 1px solid var(--shell-divider, var(--border-color));
   padding-bottom: 10px;
+  flex-wrap: wrap;
 }
 
 .tabs button {
   padding: 8px 16px;
-  border: none;
-  background: #f0f0f0;
+  border: 1px solid var(--border-color);
+  background: var(--surface-elevated, var(--bg-primary));
+  color: var(--text-secondary);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .tabs button.active {
-  background: #1890ff;
+  background: var(--primary);
+  border-color: var(--primary);
   color: white;
 }
 
@@ -230,6 +249,7 @@ async function generateBarcode() {
   display: block;
   margin-bottom: 5px;
   font-weight: bold;
+  color: var(--text-secondary);
 }
 
 .input-group input,
@@ -237,9 +257,11 @@ async function generateBarcode() {
 .input-group select {
   width: 100%;
   max-width: 500px;
-  padding: 8px;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   font-family: inherit;
 }
 
@@ -250,15 +272,15 @@ async function generateBarcode() {
 
 button {
   padding: 8px 16px;
-  background: #1890ff;
+  background: var(--primary);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
 button:hover:not(:disabled) {
-  background: #40a9ff;
+  background: var(--secondary);
 }
 
 button:disabled {
@@ -269,16 +291,17 @@ button:disabled {
 .result {
   margin-top: 20px;
   padding: 15px;
-  background: #f5f5f5;
-  border-radius: 4px;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
 }
 
 .qrcode-image {
   display: flex;
   justify-content: center;
   padding: 20px;
-  background: white;
-  border-radius: 4px;
+  background: #ffffff; /* keep white quiet-zone for scanner contrast in dark mode */
+  border-radius: 6px;
 }
 
 .qrcode-image img {
@@ -286,26 +309,36 @@ button:disabled {
   height: auto;
 }
 
-.download-hint {
-  margin-top: 10px;
-  text-align: center;
-  color: #666;
-  font-size: 12px;
+.result-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.result-row code {
+  flex: 1;
 }
 
 .preview {
   margin-top: 15px;
   padding: 10px;
-  background: #f5f5f5;
-  border-radius: 4px;
+  background: var(--bg-secondary);
+  border-radius: 6px;
 }
 
 code {
   display: block;
   padding: 10px;
-  background: white;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 6px;
   font-size: 14px;
   word-break: break-all;
 }
@@ -313,9 +346,9 @@ code {
 .error {
   margin-top: 20px;
   padding: 10px;
-  background: #fff2f0;
-  border: 1px solid #ffccc7;
-  color: #ff4d4f;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 35%, transparent);
+  color: var(--danger, #dc2626);
+  border-radius: 6px;
 }
 </style>

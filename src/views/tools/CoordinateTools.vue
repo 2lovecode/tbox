@@ -1,6 +1,10 @@
 <template>
   <div class="coordinate-tools">
-    <h2>坐标距离计算</h2>
+    <PageHeader
+      title="坐标距离计算"
+      description="WGS84 / GCJ02 / BD09 经纬度坐标转换与多算法距离计算"
+      :show-back="true"
+    />
 
     <div class="tabs">
       <button
@@ -67,7 +71,10 @@
         </div>
       </div>
 
-      <button @click="calculateDistance" class="calc-btn">计算距离</button>
+      <div class="btn-row">
+        <button @click="calculateDistance" class="calc-btn">计算距离</button>
+        <button type="button" @click="loadDistanceExample" class="sample-btn">加载示例</button>
+      </div>
 
       <div v-if="distanceResult !== null" class="result-box">
         <div class="result-item">
@@ -112,10 +119,16 @@
         </div>
       </div>
 
-      <button @click="convertCoordinates" class="calc-btn">转换</button>
+      <div class="btn-row">
+        <button @click="convertCoordinates" class="calc-btn">转换</button>
+        <button type="button" @click="loadConvertExample" class="sample-btn">加载示例</button>
+      </div>
 
       <div v-if="convertResult" class="result-box">
-        <div class="result-label">转换结果:</div>
+        <div class="result-header-row">
+          <div class="result-label">转换结果:</div>
+          <CopyButton :text="convertResult" label="复制结果" variant="action" />
+        </div>
         <pre class="result-pre">{{ convertResult }}</pre>
       </div>
     </div>
@@ -125,6 +138,8 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import PageHeader from '@/components/PageHeader.vue';
+import CopyButton from '@/components/CopyButton.vue';
 
 // Tab state
 const currentTab = ref('distance');
@@ -147,6 +162,17 @@ const targetCoordSystem = ref('GCJ02');
 const convertResult = ref('');
 
 const error = ref('');
+
+function loadDistanceExample() {
+  point1.value = { lat: '39.9042', lng: '116.4074' };
+  point2.value = { lat: '31.2304', lng: '121.4737' };
+  void calculateDistance();
+}
+
+function loadConvertExample() {
+  convertInput.value = '39.9042, 116.4074\n31.2304, 121.4737';
+  void convertCoordinates();
+}
 
 
 async function calculateDistance() {
@@ -235,49 +261,48 @@ async function convertCoordinates() {
   box-sizing: border-box;
 }
 
-h2 {
-  margin-bottom: 20px;
-  color: var(--dark);
-}
-
 h3 {
   margin: 20px 0 15px;
-  color: var(--gray);
+  color: var(--text-primary);
   font-size: 16px;
 }
 
 h4 {
   margin-bottom: 10px;
-  color: var(--dark);
+  color: var(--text-primary);
 }
 
 .tabs {
   display: flex;
   gap: 10px;
   margin-bottom: 20px;
-  border-bottom: 2px solid #e0e0e0;
+  border-bottom: 1px solid var(--shell-divider, var(--border-color));
   padding-bottom: 10px;
+  flex-wrap: wrap;
 }
 
 .tabs button {
   padding: 8px 16px;
-  border: none;
-  background: #f0f0f0;
+  border: 1px solid var(--border-color);
+  background: var(--surface-elevated, var(--bg-primary));
+  color: var(--text-secondary);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 8px;
   transition: all 0.2s;
 }
 
 .tabs button.active {
-  background: #1890ff;
+  background: var(--primary);
+  border-color: var(--primary);
   color: white;
 }
 
 .tool-section {
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
   padding: 20px;
   border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--shadow);
 }
 
 .settings-row {
@@ -297,7 +322,7 @@ h4 {
   display: block;
   margin-bottom: 5px;
   font-weight: 500;
-  color: var(--gray);
+  color: var(--text-secondary);
   font-size: 14px;
 }
 
@@ -306,8 +331,10 @@ h4 {
 .input-group textarea {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #d9d9d9;
+  border: 1px solid var(--border-color);
   border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   font-size: 14px;
   transition: border-color 0.2s;
 }
@@ -316,7 +343,7 @@ h4 {
 .input-group select:focus,
 .input-group textarea:focus {
   outline: none;
-  border-color: #1890ff;
+  border-color: var(--primary);
 }
 
 .input-group textarea {
@@ -335,7 +362,8 @@ h4 {
   flex: 1;
   min-width: 280px;
   padding: 15px;
-  background: #f5f5f5;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
 }
 
@@ -349,9 +377,15 @@ h4 {
   margin-bottom: 0;
 }
 
+.btn-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .calc-btn {
   padding: 12px 24px;
-  background: #1890ff;
+  background: var(--primary);
   color: white;
   border: none;
   border-radius: 6px;
@@ -361,14 +395,37 @@ h4 {
 }
 
 .calc-btn:hover {
-  background: #40a9ff;
+  background: var(--secondary);
+}
+
+.sample-btn {
+  padding: 12px 18px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.sample-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
 }
 
 .result-box {
   margin-top: 20px;
   padding: 20px;
-  background: #f5f5f5;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
   border-radius: 8px;
+}
+
+.result-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .result-item {
@@ -383,20 +440,22 @@ h4 {
 }
 
 .result-label {
-  color: var(--gray);
+  color: var(--text-secondary);
   font-size: 14px;
 }
 
 .result-value {
   font-size: 20px;
   font-weight: 600;
-  color: #1890ff;
+  color: var(--primary);
 }
 
 .result-pre {
   margin-top: 10px;
   padding: 15px;
-  background: white;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
   border-radius: 6px;
   font-family: monospace;
   font-size: 13px;
@@ -407,9 +466,9 @@ h4 {
 .error {
   margin-top: 15px;
   padding: 12px;
-  background: #fff2f0;
-  border: 1px solid #ffccc7;
-  color: #ff4d4f;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 35%, transparent);
+  color: var(--danger, #dc2626);
   border-radius: 6px;
   font-size: 14px;
 }

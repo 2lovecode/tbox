@@ -1,6 +1,10 @@
 <template>
   <div class="charset-tools">
-    <h2>字符编码工具</h2>
+    <PageHeader
+      title="字符编码工具"
+      description="编码检测、UTF-8/GBK 转换、URL/HTML 实体与 Punycode 编解码"
+      :show-back="true"
+    />
 
     <div class="tabs">
       <button
@@ -23,7 +27,10 @@
       <button @click="detectEncoding">检测编码</button>
       <div v-if="result" class="result">
         <h4>检测结果:</h4>
-        <div class="encoding-result">{{ result }}</div>
+        <div class="result-row">
+          <div class="encoding-result">{{ result }}</div>
+          <CopyButton :text="result" label="复制" variant="action" />
+        </div>
       </div>
     </div>
 
@@ -115,6 +122,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { invoke } from '@tauri-apps/api/core';
+import PageHeader from '@/components/PageHeader.vue';
 import CopyButton from '@/components/CopyButton.vue';
 import { useClipboard } from '@/composables/useClipboard';
 import { useToolShortcuts } from '@/composables/useToolShortcuts';
@@ -253,20 +261,23 @@ async function punycodeDecode() {
   display: flex;
   gap: 10px;
   margin-bottom: 20px;
-  border-bottom: 2px solid #e0e0e0;
+  border-bottom: 1px solid var(--shell-divider, var(--border-color));
   padding-bottom: 10px;
+  flex-wrap: wrap;
 }
 
 .tabs button {
   padding: 8px 16px;
-  border: none;
-  background: #f0f0f0;
+  border: 1px solid var(--border-color);
+  background: var(--surface-elevated, var(--bg-primary));
+  color: var(--text-secondary);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .tabs button.active {
-  background: #1890ff;
+  background: var(--primary);
+  border-color: var(--primary);
   color: white;
 }
 
@@ -282,6 +293,7 @@ async function punycodeDecode() {
   display: block;
   margin-bottom: 5px;
   font-weight: bold;
+  color: var(--text-secondary);
 }
 
 .input-group input,
@@ -289,9 +301,11 @@ async function punycodeDecode() {
 .input-group select {
   width: 100%;
   max-width: 600px;
-  padding: 8px;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
   font-family: inherit;
 }
 
@@ -311,15 +325,15 @@ async function punycodeDecode() {
 
 button {
   padding: 8px 16px;
-  background: #1890ff;
+  background: var(--primary);
   color: white;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
 
 button:hover {
-  background: #40a9ff;
+  background: var(--secondary);
 }
 
 .copy-btn {
@@ -331,15 +345,24 @@ button:hover {
 .result {
   margin-top: 20px;
   padding: 15px;
-  background: #f5f5f5;
-  border-radius: 4px;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .encoding-result {
+  flex: 1;
   padding: 10px;
-  background: white;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 6px;
   font-size: 16px;
   font-weight: bold;
 }
@@ -347,9 +370,10 @@ button:hover {
 code {
   display: block;
   padding: 10px;
-  background: white;
-  border: 1px solid #d9d9d9;
-  border-radius: 4px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 6px;
   font-size: 14px;
   word-break: break-all;
 }
@@ -357,9 +381,9 @@ code {
 .error {
   margin-top: 20px;
   padding: 10px;
-  background: #fff2f0;
-  border: 1px solid #ffccc7;
-  color: #ff4d4f;
-  border-radius: 4px;
+  background: color-mix(in srgb, var(--danger, #dc2626) 14%, var(--bg-secondary));
+  border: 1px solid color-mix(in srgb, var(--danger, #dc2626) 35%, transparent);
+  color: var(--danger, #dc2626);
+  border-radius: 6px;
 }
 </style>

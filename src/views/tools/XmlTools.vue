@@ -1,14 +1,16 @@
 <template>
   <div class="tool-container">
-    <div class="tool-header">
-      <h1>XML工具</h1>
-      <p>XML格式化、转换和验证</p>
-    </div>
+    <PageHeader
+      title="XML 工具"
+      description="XML 缩进格式化、压缩、与 JSON / YAML 互转"
+      :show-back="true"
+    />
 
     <div class="tabs">
       <button
         v-for="tab in tabs"
         :key="tab.key"
+        type="button"
         :class="['tab', { active: activeTab === tab.key }]"
         @click="activeTab = tab.key"
       >
@@ -17,154 +19,197 @@
     </div>
 
     <div class="tab-content">
-      <!-- 格式化 -->
-      <div v-if="activeTab === 'format'" class="xml-view">
-        <div class="input-group">
-          <textarea
-            v-model="formatInput"
-            placeholder="输入要格式化的XML"
-            class="text-input"
-          ></textarea>
-          <div class="button-group">
-            <button @click="formatXml" class="btn-action">格式化</button>
-            <button @click="minifyXml" class="btn-action">压缩</button>
+      <ResizableSplit v-if="activeTab === 'format'" storage-key="xml-tools-format">
+        <template #top>
+          <div class="pane-box">
+            <div class="pane-head">
+              <span>输入 XML</span>
+              <div class="pane-actions">
+                <button type="button" class="btn-ghost" @click="loadFormatExample('format')">示例</button>
+                <button type="button" class="btn-ghost" @click="formatInput = ''; formatOutput = ''">清空</button>
+                <button type="button" class="btn-action" @click="formatXml">格式化</button>
+                <button type="button" class="btn-ghost" @click="minifyXml">压缩</button>
+              </div>
+            </div>
+            <textarea v-model="formatInput" placeholder="输入要格式化的 XML" class="pane-textarea"></textarea>
           </div>
-          <div v-if="formatOutput" class="result">
-            <div class="section-title">结果</div>
-            <pre>{{ formatOutput }}</pre>
+        </template>
+        <template #bottom>
+          <div class="pane-box">
+            <div class="pane-head">
+              <span>输出结果</span>
+              <CopyButton :text="formatOutput" label="复制" variant="action" />
+            </div>
+            <pre class="pane-output">{{ formatOutput }}</pre>
           </div>
-        </div>
-      </div>
+        </template>
+      </ResizableSplit>
 
-      <!-- XML转JSON -->
-      <div v-if="activeTab === 'to-json'" class="xml-view">
-        <div class="input-group">
-          <textarea
-            v-model="xmlInput"
-            placeholder="输入XML"
-            class="text-input"
-          ></textarea>
-          <div class="button-group">
-            <button @click="xmlToJson" class="btn-action">XML转JSON</button>
-            <button @click="jsonToXml" class="btn-action">JSON转XML</button>
+      <ResizableSplit v-else-if="activeTab === 'to-json'" storage-key="xml-tools-json">
+        <template #top>
+          <div class="pane-box">
+            <div class="pane-head">
+              <span>输入 XML 或 JSON</span>
+              <div class="pane-actions">
+                <button type="button" class="btn-ghost" @click="loadFormatExample('json')">示例</button>
+                <button type="button" class="btn-action" @click="xmlToJson">XML 转 JSON</button>
+                <button type="button" class="btn-ghost" @click="jsonToXml">JSON 转 XML</button>
+              </div>
+            </div>
+            <textarea v-model="xmlInput" placeholder="输入 XML 或 JSON" class="pane-textarea"></textarea>
           </div>
-          <div v-if="jsonOutput" class="result">
-            <div class="section-title">结果</div>
-            <pre>{{ jsonOutput }}</pre>
+        </template>
+        <template #bottom>
+          <div class="pane-box">
+            <div class="pane-head">
+              <span>转换结果</span>
+              <CopyButton :text="jsonOutput" label="复制" variant="action" />
+            </div>
+            <pre class="pane-output">{{ jsonOutput }}</pre>
           </div>
-        </div>
-      </div>
+        </template>
+      </ResizableSplit>
 
-      <!-- XML转YAML -->
-      <div v-if="activeTab === 'to-yaml'" class="xml-view">
-        <div class="input-group">
-          <textarea
-            v-model="yamlInput"
-            placeholder="输入XML或YAML"
-            class="text-input"
-          ></textarea>
-          <div class="button-group">
-            <button @click="xmlToYaml" class="btn-action">XML转YAML</button>
-            <button @click="yamlToXml" class="btn-action">YAML转XML</button>
+      <ResizableSplit v-else storage-key="xml-tools-yaml">
+        <template #top>
+          <div class="pane-box">
+            <div class="pane-head">
+              <span>输入 XML 或 YAML</span>
+              <div class="pane-actions">
+                <button type="button" class="btn-ghost" @click="loadFormatExample('yaml')">示例</button>
+                <button type="button" class="btn-action" @click="xmlToYaml">XML 转 YAML</button>
+                <button type="button" class="btn-ghost" @click="yamlToXml">YAML 转 XML</button>
+              </div>
+            </div>
+            <textarea v-model="yamlInput" placeholder="输入 XML 或 YAML" class="pane-textarea"></textarea>
           </div>
-          <div v-if="yamlOutput" class="result">
-            <div class="section-title">结果</div>
-            <pre>{{ yamlOutput }}</pre>
+        </template>
+        <template #bottom>
+          <div class="pane-box">
+            <div class="pane-head">
+              <span>转换结果</span>
+              <CopyButton :text="yamlOutput" label="复制" variant="action" />
+            </div>
+            <pre class="pane-output">{{ yamlOutput }}</pre>
           </div>
-        </div>
-      </div>
+        </template>
+      </ResizableSplit>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { invoke } from '@tauri-apps/api/core';
+import { ref } from 'vue'
+import { invoke } from '@tauri-apps/api/core'
+import PageHeader from '@/components/PageHeader.vue'
+import CopyButton from '@/components/CopyButton.vue'
+import ResizableSplit from '@/components/ResizableSplit.vue'
+import { useToast } from '@/composables/useToast'
+import { useClipboard } from '@/composables/useClipboard'
+import { useToolShortcuts } from '@/composables/useToolShortcuts'
 
-const activeTab = ref('format');
+const toast = useToast()
+const { copy } = useClipboard()
+const activeTab = ref<'format' | 'to-json' | 'to-yaml'>('format')
 const tabs = [
-  { key: 'format', name: '格式化', icon: 'fas fa-code' },
-  { key: 'to-json', name: 'XML转JSON', icon: 'fas fa-exchange-alt' },
-  { key: 'to-yaml', name: 'XML转YAML', icon: 'fas fa-exchange-alt' }
-];
+  { key: 'format' as const, name: '格式化', icon: 'fas fa-code' },
+  { key: 'to-json' as const, name: 'XML ↔ JSON', icon: 'fas fa-exchange-alt' },
+  { key: 'to-yaml' as const, name: 'XML ↔ YAML', icon: 'fas fa-exchange-alt' },
+]
 
-const formatInput = ref('');
-const formatOutput = ref('');
-const xmlInput = ref('');
-const jsonOutput = ref('');
-const yamlInput = ref('');
-const yamlOutput = ref('');
+const formatInput = ref('')
+const formatOutput = ref('')
+const xmlInput = ref('')
+const jsonOutput = ref('')
+const yamlInput = ref('')
+const yamlOutput = ref('')
 
-const formatXml = async () => {
+useToolShortcuts(
+  '/xml-tools',
+  {
+    run: () => {
+      if (activeTab.value === 'format') void formatXml()
+      else if (activeTab.value === 'to-json') void xmlToJson()
+      else void xmlToYaml()
+    },
+    copy: () => {
+      const out = activeTab.value === 'format' ? formatOutput.value : activeTab.value === 'to-json' ? jsonOutput.value : yamlOutput.value
+      if (out) void copy(out)
+    },
+    clear: () => {
+      formatInput.value = ''
+      formatOutput.value = ''
+      xmlInput.value = ''
+      jsonOutput.value = ''
+      yamlInput.value = ''
+      yamlOutput.value = ''
+    },
+  },
+  [
+    { id: 'xml-run', group: '工具', description: '执行格式化/转换', spec: { key: 'Enter', meta: true } },
+    { id: 'xml-copy', group: '结果', description: '复制输出结果', spec: { key: 'C', meta: true, shift: true } },
+    { id: 'xml-clear', group: '工具', description: '清空内容', spec: { key: 'L', meta: true } },
+  ],
+)
+
+function loadFormatExample(target: 'format' | 'json' | 'yaml' = 'format') {
+  const sample = '<project><name>TBox</name><version>0.1.1</version><features><item>Offline</item><item>Fast</item></features></project>'
+  if (target === 'json') xmlInput.value = sample
+  else if (target === 'yaml') yamlInput.value = sample
+  else formatInput.value = sample
+}
+
+async function formatXml() {
   try {
-    const result = await invoke<string>('format_xml', { input: formatInput.value });
-    formatOutput.value = result;
+    formatOutput.value = await invoke<string>('format_xml', { input: formatInput.value })
   } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('格式化失败: ' + (e as Error).message, 'error');
-    }
+    toast.error(`格式化失败：${e instanceof Error ? e.message : String(e)}`)
   }
-};
+}
 
-const minifyXml = async () => {
+async function minifyXml() {
   try {
-    const result = await invoke<string>('minify_xml', { input: formatInput.value });
-    formatOutput.value = result;
+    formatOutput.value = await invoke<string>('minify_xml', { input: formatInput.value })
   } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('压缩失败: ' + (e as Error).message, 'error');
-    }
+    toast.error(`压缩失败：${e instanceof Error ? e.message : String(e)}`)
   }
-};
+}
 
-const xmlToJson = async () => {
+async function xmlToJson() {
   try {
-    const result = await invoke<string>('xml_to_json', { input: xmlInput.value });
-    jsonOutput.value = result;
+    jsonOutput.value = await invoke<string>('xml_to_json', { input: xmlInput.value })
   } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('转换失败: ' + (e as Error).message, 'error');
-    }
+    toast.error(`转换失败：${e instanceof Error ? e.message : String(e)}`)
   }
-};
+}
 
-const jsonToXml = async () => {
+async function jsonToXml() {
   try {
-    const result = await invoke<string>('json_to_xml', { input: xmlInput.value });
-    jsonOutput.value = result;
+    jsonOutput.value = await invoke<string>('json_to_xml', { input: xmlInput.value })
   } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('转换失败: ' + (e as Error).message, 'error');
-    }
+    toast.error(`转换失败：${e instanceof Error ? e.message : String(e)}`)
   }
-};
+}
 
-const xmlToYaml = async () => {
+async function xmlToYaml() {
   try {
-    const result = await invoke<string>('xml_to_yaml', { input: yamlInput.value });
-    yamlOutput.value = result;
+    yamlOutput.value = await invoke<string>('xml_to_yaml', { input: yamlInput.value })
   } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('转换失败: ' + (e as Error).message, 'error');
-    }
+    toast.error(`转换失败：${e instanceof Error ? e.message : String(e)}`)
   }
-};
+}
 
-const yamlToXml = async () => {
+async function yamlToXml() {
   try {
-    const result = await invoke<string>('yaml_to_xml', { input: yamlInput.value });
-    yamlOutput.value = result;
+    yamlOutput.value = await invoke<string>('yaml_to_xml', { input: yamlInput.value })
   } catch (e) {
-    if ((window as any).$toast) {
-      (window as any).$toast('转换失败: ' + (e as Error).message, 'error');
-    }
+    toast.error(`转换失败：${e instanceof Error ? e.message : String(e)}`)
   }
-};
+}
 </script>
 
 <style scoped>
 .tool-container {
-  /* 壳层 body/main-wrapper 为 overflow:hidden，本页自行承担纵向滚动 */
   height: 100%;
   overflow-y: auto;
   width: min(1400px, 100%);
@@ -173,106 +218,102 @@ const yamlToXml = async () => {
   box-sizing: border-box;
 }
 
-.tool-header {
-  margin-bottom: 30px;
-}
-
-.tool-header h1 {
-  font-size: 28px;
-  color: var(--text-primary);
-  margin-bottom: 10px;
-}
-
 .tabs {
   display: flex;
   gap: 10px;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
   flex-wrap: wrap;
 }
 
 .tab {
-  padding: 12px 24px;
-  border: none;
-  border-radius: var(--border-radius);
-  background: var(--bg-primary);
+  padding: 10px 18px;
+  border: 1px solid var(--shell-divider, var(--border-color));
+  border-radius: 10px;
+  background: var(--surface-elevated, var(--bg-primary));
   color: var(--text-secondary);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
-  transition: var(--transition);
-  box-shadow: var(--shadow);
 }
 
 .tab.active {
   background: var(--primary);
+  border-color: var(--primary);
   color: white;
 }
 
 .tab-content {
-  background: var(--bg-primary);
-  border-radius: var(--border-radius);
-  padding: 25px;
+  background: var(--surface-elevated, var(--bg-primary));
+  border: 1px solid var(--shell-divider, var(--border-color));
+  border-radius: 12px;
+  padding: 20px;
   box-shadow: var(--shadow);
 }
 
-.text-input {
-  width: 100%;
-  min-height: 200px;
-  padding: 15px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  font-family: 'Consolas', 'Monaco', monospace;
-  font-size: 14px;
-  resize: vertical;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  margin-bottom: 15px;
-}
-
-.button-group {
+.pane-box {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  gap: 10px;
-  margin-bottom: 15px;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.btn-action {
-  padding: 10px 20px;
-  background: var(--primary);
-  color: white;
-  border: none;
-  border-radius: var(--border-radius);
-  font-size: 14px;
-  font-weight: 500;
+.pane-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.pane-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-action,
+.btn-ghost {
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-size: 13px;
   cursor: pointer;
 }
 
-.btn-action:hover {
-  background: var(--secondary);
+.btn-action {
+  background: var(--primary);
+  color: white;
+  border: none;
+  font-weight: 500;
 }
 
-.result {
-  padding: 15px;
+.btn-ghost {
   background: var(--bg-secondary);
-  border-radius: var(--border-radius);
-  max-height: 400px;
-  overflow: auto;
-}
-
-.section-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  margin-bottom: 10px;
-}
-
-.result pre {
-  margin: 0;
-  font-family: 'Consolas', 'Monaco', monospace;
-  font-size: 13px;
   color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+
+.pane-textarea,
+.pane-output {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  box-sizing: border-box;
+  overflow: auto;
+  resize: none;
   white-space: pre-wrap;
   word-break: break-all;
 }

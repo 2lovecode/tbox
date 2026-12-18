@@ -1,5 +1,8 @@
-use image::{ImageFormat, GenericImageView};
+use image::{GenericImageView, ImageFormat, ImageReader};
 use base64::{Engine as _, engine::general_purpose};
+use std::path::Path;
+use tauri::WebviewWindow;
+use tauri_plugin_dialog::DialogExt;
 
 /// 图片格式转换
 #[tauri::command]
@@ -145,17 +148,37 @@ pub async fn compress_image_quality(
 /// 获取图片详细信息
 #[tauri::command]
 pub fn get_detailed_image_info(input_path: String) -> Result<serde_json::Value, String> {
-    let img = image::open(&input_path)
-        .map_err(|e| format!("无法加载图片: {}", e))?;
+    let trimmed = input_path.trim();
+    let reader = ImageReader::open(trimmed)
+        .map_err(|e| format!("无法打开图片: {}", e))?
+        .with_guessed_format()
+        .map_err(|e| format!("无法识别图片格式: {}", e))?;
+
+    let format_name = reader
+        .format()
+        .map(|f| format!("{:?}", f).to_uppercase())
+        .unwrap_or_else(|| "UNKNOWN".to_string());
+
+    let img = reader
+        .decode()
+        .map_err(|e| format!("无法解码图片: {}", e))?;
 
     let (width, height) = img.dimensions();
     let color = img.color();
+    let file_size = std::fs::metadata(trimmed).map(|m| m.len()).unwrap_or(0);
+    let file_name = Path::new(trimmed)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or(trimmed)
+        .to_string();
 
     Ok(serde_json::json!({
         "width": width,
         "height": height,
         "color_type": format!("{:?}", color),
-        "format": "unknown"
+        "format": format_name,
+        "file_size": file_size,
+        "file_name": file_name
     }))
 }
 
@@ -199,17 +222,75 @@ pub fn image_to_base64(input_path: String) -> Result<String, String> {
 /// Base64转图片
 #[tauri::command]
 pub fn base64_to_image(base64_data: String, output_path: String) -> Result<String, String> {
-    // 移除数据URL前缀
-    let base64_string = base64_data
-        .replace("data:image/png;base64,", "")
-        .replace("data:image/jpeg;base64,", "")
-        .replace("data:image/gif;base64,", "");
+    let trimmed = base64_data.trim();
+    let payload = if let Some((_, rest)) = trimmed.split_once(";base64,") {
+        rest
+    } else if let Some((_, rest)) = trimmed.split_once(',') {
+        rest
+    } else {
+        trimmed
+    };
+    let clean: String = payload.chars().filter(|c| !c.is_whitespace()).collect();
+    if clean.is_empty() {
+        return Err("Base64 数据为空".to_string());
+    }
 
-    let image_data = general_purpose::STANDARD.decode(&base64_string)
+    let image_data = general_purpose::STANDARD
+        .decode(&clean)
         .map_err(|e| format!("Base64解码失败: {}", e))?;
 
-    std::fs::write(&output_path, image_data)
+    std::fs::write(output_path.trim(), image_data)
         .map_err(|e| format!("保存图片失败: {}", e))?;
 
-    Ok(format!("图片保存成功！已保存到: {}", output_path))
+    Ok(format!("图片保存成功！已保存到: {}", output_path.trim()))
+}
+
+#[tauri::command]
+pub async fn pick_image_file(window: WebviewWindow) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let picked = window
+            .dialog()
+            .file()
+            .set_title("选择图片文件")
+            .add_filter(
+                "图片文件",
+                &["png", "jpg", "jpeg", "webp", "gif", "bmp", "ico", "tiff", "tif"],
+            )
+            .add_filter("所有文件", &["*"])
+            .blocking_pick_file();
+        let Some(file) = picked else {
+            return Ok(None);
+        };
+        let p = file.into_path().map_err(|e| e.to_string())?;
+        Ok(Some(p.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn pick_image_save_path(
+    window: WebviewWindow,
+    default_name: String,
+    extension: String,
+) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let ext = extension.trim().trim_start_matches('.').to_lowercase();
+        let mut builder = window
+            .dialog()
+            .file()
+            .set_title("选择保存位置")
+            .set_file_name(&default_name);
+        if !ext.is_empty() {
+            builder = builder.add_filter("图片文件", &[ext.as_str()]);
+        }
+        let picked = builder.blocking_save_file();
+        let Some(file) = picked else {
+            return Ok(None);
+        };
+        let p = file.into_path().map_err(|e| e.to_string())?;
+        Ok(Some(p.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }

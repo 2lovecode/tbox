@@ -165,3 +165,170 @@ pub async fn get_ssl_cert(hostname: String) -> Result<serde_json::Value, String>
         "url": url
     }))
 }
+
+const DEFAULT_PING_URL: &str = "https://speed.cloudflare.com/__down?bytes=0";
+const DEFAULT_DOWNLOAD_BASE: &str = "https://speed.cloudflare.com/__down?bytes=";
+const DEFAULT_UPLOAD_URL: &str = "https://speed.cloudflare.com/__up";
+
+/// 真实测速阶段 1：HTTP RTT 延迟与抖动采样
+#[tauri::command]
+pub async fn speedtest_ping(
+    url: Option<String>,
+    samples: Option<u32>,
+) -> Result<serde_json::Value, String> {
+    let target = url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_PING_URL)
+        .to_string();
+    let sample_count = samples.unwrap_or(5).clamp(3, 10) as usize;
+
+    let client = Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| format!("创建测速客户端失败: {}", e))?;
+
+    // 预热 1 次，避免首次 TLS 握手计入稳态延迟
+    client
+        .get(&target)
+        .send()
+        .await
+        .map_err(|e| format!("测速服务器连接失败: {}", e))?;
+
+    let mut samples_ms: Vec<f64> = Vec::with_capacity(sample_count);
+    for _ in 0..sample_count {
+        let start = std::time::Instant::now();
+        let resp = client
+            .get(&target)
+            .send()
+            .await
+            .map_err(|e| format!("Ping 采样失败: {}", e))?;
+        let _ = resp.bytes().await;
+        samples_ms.push(start.elapsed().as_secs_f64() * 1000.0);
+    }
+
+    let min_ms = samples_ms
+        .iter()
+        .copied()
+        .fold(f64::INFINITY, f64::min);
+    let max_ms = samples_ms
+        .iter()
+        .copied()
+        .fold(0.0f64, f64::max);
+    let avg_ms = samples_ms.iter().sum::<f64>() / samples_ms.len() as f64;
+    let jitter_ms = if samples_ms.len() > 1 {
+        let diffs: f64 = samples_ms
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .sum();
+        diffs / (samples_ms.len() - 1) as f64
+    } else {
+        0.0
+    };
+
+    Ok(serde_json::json!({
+        "ping_ms": avg_ms,
+        "min_ms": min_ms,
+        "max_ms": max_ms,
+        "jitter_ms": jitter_ms,
+        "samples_ms": samples_ms,
+        "endpoint": target
+    }))
+}
+
+/// 真实测速阶段 2：流式下载测速
+#[tauri::command]
+pub async fn speedtest_download(
+    url: Option<String>,
+    bytes: Option<u64>,
+) -> Result<serde_json::Value, String> {
+    let target_bytes = bytes.unwrap_or(10_000_000).clamp(500_000, 50_000_000);
+    let target = url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| format!("{}{}", DEFAULT_DOWNLOAD_BASE, target_bytes));
+
+    let client = Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| format!("创建下载测速客户端失败: {}", e))?;
+
+    let start = std::time::Instant::now();
+    let mut resp = client
+        .get(&target)
+        .send()
+        .await
+        .map_err(|e| format!("下载测速请求失败: {}", e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("测速端点返回异常状态: {}", resp.status()));
+    }
+
+    let mut received: u64 = 0;
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| format!("读取下载流失败: {}", e))?
+    {
+        received += chunk.len() as u64;
+        if start.elapsed() >= Duration::from_secs(20) {
+            break;
+        }
+    }
+
+    let elapsed_secs = start.elapsed().as_secs_f64().max(0.001);
+    let mbps = (received as f64 * 8.0) / (elapsed_secs * 1_000_000.0);
+
+    Ok(serde_json::json!({
+        "bytes": received,
+        "duration_ms": (elapsed_secs * 1000.0).round() as u64,
+        "mbps": mbps,
+        "endpoint": target
+    }))
+}
+
+/// 真实测速阶段 3：上传测速
+#[tauri::command]
+pub async fn speedtest_upload(
+    url: Option<String>,
+    bytes: Option<usize>,
+) -> Result<serde_json::Value, String> {
+    let payload_size = bytes.unwrap_or(2_000_000).clamp(512_000, 10_000_000);
+    let target = url
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DEFAULT_UPLOAD_URL)
+        .to_string();
+
+    let client = Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| format!("创建上传测速客户端失败: {}", e))?;
+
+    let payload = vec![0u8; payload_size];
+    let start = std::time::Instant::now();
+    let resp = client
+        .post(&target)
+        .body(payload)
+        .send()
+        .await
+        .map_err(|e| format!("上传测速请求失败: {}", e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("上传测速端点返回异常状态: {}", resp.status()));
+    }
+
+    let elapsed_secs = start.elapsed().as_secs_f64().max(0.001);
+    let mbps = (payload_size as f64 * 8.0) / (elapsed_secs * 1_000_000.0);
+
+    Ok(serde_json::json!({
+        "bytes": payload_size,
+        "duration_ms": (elapsed_secs * 1000.0).round() as u64,
+        "mbps": mbps,
+        "endpoint": target
+    }))
+}

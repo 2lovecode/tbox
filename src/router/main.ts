@@ -17,6 +17,7 @@ const routes = [
   { path: '/agent-runs/:id', component: () => import('@/views/AgentRuns.vue') },
   { path: '/image-compression', component: () => import('@/views/ImageCompression.vue') },
   { path: '/video-converter', component: () => import('@/views/VideoConverter.vue') },
+  { path: '/video-player', component: () => import('@/views/VideoPlayer.vue') },
   { path: '/password-manage', component: () => import('@/views/PasswordManage.vue') },
   { path: '/pdf-toolbox', component: () => import('@/views/PDFToolbox.vue') },
   { path: '/screen-ruler', component: () => import('@/views/ScreenRuler.vue') },
