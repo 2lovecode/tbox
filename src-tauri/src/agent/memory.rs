@@ -469,7 +469,7 @@ pub fn undo_last_update(conn: &Connection, memory_id: &str) -> Result<Option<Mem
     let rev: Option<(String, String, Option<String>, i64)> = conn
         .query_row(
             "SELECT id, text, key, updated_at FROM user_memory_revisions
-             WHERE memory_id = ?1 ORDER BY updated_at DESC LIMIT 1",
+             WHERE memory_id = ?1 ORDER BY updated_at DESC, rowid DESC LIMIT 1",
             params![memory_id],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
         )
@@ -532,7 +532,7 @@ pub fn ingest_candidates(
     conversation_id: &str,
     evidence: &str,
 ) -> Result<usize, String> {
-    let existing = list_active_memories(conn)?;
+    let mut existing = list_active_memories(conn)?;
     let mut n = 0usize;
     for (key, text) in candidates {
         if looks_like_secret(text) {
@@ -542,16 +542,20 @@ pub fn ingest_candidates(
         if matches!(action, MemoryAction::Noop) {
             continue;
         }
-        if apply_action(
+        if let Some(written) = apply_action(
             conn,
             action,
             key.clone(),
             text,
             Some(conversation_id),
             Some(evidence),
-        )?
-        .is_some()
-        {
+        )? {
+            // Later candidates in this batch must see earlier writes.
+            if let Some(item) = existing.iter_mut().find(|item| item.id == written.id) {
+                *item = written;
+            } else {
+                existing.push(written);
+            }
             n += 1;
         }
     }
@@ -692,6 +696,59 @@ mod tests {
         assert_eq!(n, 1);
         let restored = undo_last_update(&conn, &list[0].id).unwrap().unwrap();
         assert!(restored.text.contains("中文"));
+    }
+
+    #[test]
+    fn same_batch_correction_only_injects_the_latest_preference() {
+        let conn = mem_db();
+        let delta = "之前用中文，现在改用英文回答";
+        let candidates = resolve_extract_candidates(delta, Err("offline".into()));
+        assert_eq!(candidates.len(), 2);
+        ingest_candidates(&conn, &candidates, "c1", delta).unwrap();
+
+        let (block, _) = retrieve_for_inject(&conn, "回答", 8, 200).unwrap();
+        assert!(block.contains("英文") && !block.contains("中文"), "{block}");
+        let active = list_active_memories(&conn).unwrap();
+        assert_eq!(active.len(), 1);
+        let restored = undo_last_update(&conn, &active[0].id).unwrap().unwrap();
+        assert_eq!(restored.text, candidates[0].1);
+    }
+
+    #[test]
+    fn repeated_correction_does_not_create_an_extra_revision() {
+        let conn = mem_db();
+        let key = Some("preference.language_style".to_string());
+        let first = (key.clone(), "中文".to_string());
+        ingest_candidates(&conn, &[first], "c1", "").unwrap();
+
+        let next = (key, "英文".to_string());
+        let writes = ingest_candidates(&conn, &[next.clone(), next], "c2", "").unwrap();
+        assert_eq!(writes, 1);
+        let active = list_active_memories(&conn).unwrap();
+        assert_eq!(active.len(), 1);
+        assert_eq!(active[0].text, "英文");
+        let id = &active[0].id;
+        assert_eq!(undo_last_update(&conn, id).unwrap().unwrap().text, "中文");
+        assert!(undo_last_update(&conn, id).unwrap().is_none());
+    }
+
+    #[test]
+    fn undo_same_second_revisions_in_reverse_write_order() {
+        let conn = mem_db();
+        let candidates = ["中文", "英文", "日文"]
+            .map(|text| (Some("preference.language_style".into()), text.to_string()));
+        assert_eq!(ingest_candidates(&conn, &candidates, "c1", "").unwrap(), 3);
+        let active = list_active_memories(&conn).unwrap();
+        assert_eq!(active.len(), 1);
+        assert_eq!(active[0].text, "日文");
+
+        // Force a tie even when the test runs across a second boundary.
+        conn.execute("UPDATE user_memory_revisions SET updated_at = 1", [])
+            .unwrap();
+        let id = &active[0].id;
+        for expected in ["英文", "中文"] {
+            assert_eq!(undo_last_update(&conn, id).unwrap().unwrap().text, expected);
+        }
     }
 
     #[test]
